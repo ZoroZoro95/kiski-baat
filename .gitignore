@@ -1,0 +1,28 @@
+# Local credentials and generated recordings
+.env
+.env.*
+!.env.example
+.local/
+*.wav
+*.mp3
+*.pcm
+*.flac
+*.key
+*.pem
+*credentials*.json
+
+# Python and local editors
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.vscode/
+.idea/
+
+# Private planning and hackathon notes
+/HACKATHON.md
+/PRD.md
+/IMPLEMENTATION_PLAN.md
+/IDEAS.md
+/FIELD_IDEAS.md
+/KISKI_BAAT_RESEARCH.md
