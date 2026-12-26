@@ -2,60 +2,179 @@
 <html lang="en">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kiski Baat? — Listening room</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f1e9;color:#162f2b;font:16px/1.45 system-ui,sans-serif}
-main{max-width:960px;margin:auto;padding:32px 20px}
-header,nav,.row,.tools,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header,.row{justify-content:space-between}h1{font-size:clamp(32px,6vw,55px);letter-spacing:-.06em;margin:8px 0}
-small,.mono{font:12px/1.5 ui-monospace,monospace}header{border-bottom:1px solid #bfcac0;padding-bottom:12px}
-button,a{font:inherit;font-size:14px;font-weight:600;color:inherit;border:1px solid #bcc6bb;background:transparent;border-radius:9px;padding:10px 15px;cursor:pointer;text-decoration:none}
-button:hover,a:hover{border-color:#23846b}button[aria-pressed=true],#play{background:#163f37;color:white;border-color:transparent}
-nav{gap:6px;margin:14px 0}nav button{flex:1}
-section{padding:22px;background:#fffefa;border:1px solid #d6d9cc;border-radius:18px;margin:16px 0}
-.track{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;align-items:center;margin:12px 0}
-canvas{display:block;width:100%;height:82px;border-radius:8px;background:#f3f5f1}
-#b{touch-action:none;cursor:ew-resize}#play{min-width:120px}#stops{gap:5px}#stops button{font-size:13px;padding:8px 10px}
-#stops button[aria-pressed=true]{background:#a64725}
-label{display:block;color:#48635f;font-size:13px;margin:15px 0 6px}
-.line{margin:12px 0;font-size:18px}.badge{display:inline-grid;place-items:center;border-radius:50%;width:27px;height:27px;background:#d5f2de;font:bold 13px system-ui}
-.line:last-child .badge{background:#ffdbbf}.line span+span{flex:1}mark{background:#fce9a6;color:inherit}
-aside{background:#dceadf;padding:18px;border-radius:12px}strong{font-size:25px;margin-right:12px}
-summary{cursor:pointer}audio{width:100%;margin-top:10px}footer{margin:22px 0;color:#526a60}#error{color:#912b18}
-@media(max-width:580px){main{padding:18px 12px}section{padding:13px}.track{grid-template-columns:61px minmax(0,1fr);gap:6px}button,a{font-size:13px;padding:8px}nav button{align-self:stretch}#stops button{padding:8px 5px}.line{font-size:16px}}
-.results{margin:20px 0 0;border-top:1px solid #dadfd9;padding-top:16px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:10px;margin:12px 0}
-.card{border-radius:10px;padding:12px;background:#f0f2ec}
-.card b{display:block;font-size:20px}.card em{font-style:normal;font-size:13px}
-.card[data-match="true"]{background:#dcefe4}.card[data-match="false"]{background:#ffebd9}
-#heard{padding:10px 14px;border-left:3px solid #45766c;margin:14px 0;background:#f3f5f1}
-#heard div{margin:5px 0}#heard small{margin-right:10px}
-#ref{font-size:14px}#notice{font-size:14px;color:#8b4123}
-textarea,input,select{font:inherit;color:inherit;padding:9px;border:1px solid #aec1b6;border-radius:7px;background:white;min-width:0;max-width:100%}
-textarea{width:100%;resize:vertical;margin:10px 0}input[type=range]{padding:0;accent-color:#aa4920;flex:1}
-#editor input{flex:1;min-width:170px}#editor .tools{margin:10px 0}#editor select{font-size:14px}
-#creator{padding:18px;background:#e0ebe4;border-radius:14px;margin:16px 0}
-#creator summary{font-weight:700}
-#render,#draft{background:#163f37;color:white}
-button:disabled{opacity:.5;cursor:wait}
-#msg{margin-top:8px;font-size:14px}
-#scrub{width:100%}#position{width:110px}
-#scenes{padding-bottom:4px}
-#testMix{background:#163f37;color:white}
-#evaluationTools{margin:14px 0}
-#evaluationTools small{display:block;margin:7px 0}
-#comparison{border-left:3px solid #a64725;padding:10px 14px;background:#fff5eb;margin:12px 0}
+<style>*{box-sizing:border-box}
+:root{--ink:#1e2031;--mute:#646979;--border:#e2e3ec;--violet:#6040cf;--rail:254px}
+body{margin:0;background:#f6f7fb;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 [hidden]{display:none!important}
-#scenes button{white-space:nowrap}
+button,a,select,textarea,input{color:inherit;font:inherit;min-width:0}
+button,a,select,input,textarea{background:white;border:1px solid var(--border);border-radius:8px;padding:8px 12px}
+button,a,summary{cursor:pointer;text-decoration:none;font-weight:550}
+button,a{font-size:13px;transition:background .15s}
+button:hover,a:hover{background:#f0edff;color:var(--violet)}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #9f84ff;outline-offset:2px}
+small{font-size:12px;color:var(--mute)}
+.row,.tools,.brand,.number{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row{justify-content:space-between}
+#rail{position:fixed;inset:0 auto 0 0;width:var(--rail);background:white;border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:3;overflow:auto}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.9px;padding:22px 23px}
+#create,#draft,#testMix,#render{background:var(--violet);color:white;border:none;padding:11px 16px}
+#create{margin:0 19px 22px;font-size:14px}
+#create:hover,#draft:hover,#render:hover,#testMix:hover{background:#4e32ac}
+.library{padding:17px 22px 0;border-top:1px solid var(--border);font-size:15px;font-weight:650}
+#amount{background:#f2f3f8;color:var(--mute);padding:1px 8px;border-radius:7px;font-size:12px}
+h3,aside small{font-size:11px;letter-spacing:1.25px;font-weight:650;color:var(--mute);text-transform:uppercase}
+h3{margin:20px 10px 6px}
+nav{padding:0 12px 22px}
+nav button{display:flex;text-align:left;align-items:center;gap:12px;width:100%;padding:10px;border:none;border-radius:10px;font-size:14px;overflow-wrap:anywhere}
+nav button>span{font:12px ui-monospace,monospace;padding:7px;background:#f4f5f9;color:#676c80;border-radius:7px}
+nav small{display:block;font-weight:400;margin-top:1px}
+nav button[aria-pressed=true]{background:#f0edff;color:#5535bf}
+nav button[aria-pressed=true]>span{background:var(--violet);color:white}
+.foot{margin-top:auto;border-top:1px solid var(--border);padding:17px 22px;color:var(--mute);font-size:12px}
+#browse,#dismiss{display:none}
+main{margin-left:var(--rail)}
+header{background:white;border-bottom:1px solid var(--border);padding:16px 4%;color:var(--mute);font-size:13px}
+header b{color:var(--ink)}.slash{color:#b7b7c3}
+.exports a{padding:6px 12px;color:#494d63}
+.wrap{max-width:1130px;margin:auto;padding:28px 4% 44px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,36px);letter-spacing:-1.3px;line-height:1.2;overflow-wrap:anywhere}
+h2{font-size:18px;letter-spacing:-.5px}
+.title{margin-bottom:22px}.title>div{min-width:0}
+#intro{color:var(--mute);margin-top:6px}
+#comparison small{display:block;margin-bottom:4px}
+#takes{gap:2px;background:#e9eaf2;border-radius:10px;padding:4px}
+#takes button{border:0;background:none;color:var(--mute);text-transform:capitalize;padding:6px 16px}
+#takes [aria-pressed=true]{background:white;color:var(--violet);box-shadow:0 1px 4px #27254a1a}
+section{padding:22px;border-radius:16px;border:1px solid var(--border);background:white;min-width:0}
+#mixer{background:#191a2c;color:white;padding:22px 26px;border:0;box-shadow:0 4px 10px #1e203111}
+#mixer small,#mixer label{color:#b7bace;font-size:12px}
+#mixer button{background:#292b41;border-color:#393b53;color:#dddfee}
+#mixer button:hover{background:#41435b}
+#mixer #play{background:#fafaff;color:#201e32;border:0;min-width:106px;padding:10px 15px}
+.transport{margin-bottom:18px}
+#time,#delta,#cue,.number{font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#time{color:#dddfee}
+.track{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:14px;margin:7px 0}
+.track button{font-size:12px;padding:8px 4px}
+#mixer #soloA{color:#c7afff;background:#362d56;border-color:#594984}
+#mixer #soloB{color:#71f1d5;background:#1e4049;border-color:#305e65}
+canvas{width:100%;height:59px;border-radius:7px;background:#25263b}
+#b{cursor:grab;touch-action:none}#b:active{cursor:grabbing}
+input[type=range]{cursor:pointer;padding:0;margin:0;width:100%;height:5px;accent-color:#b19aff}
+.seek{margin:12px 0 16px;text-align:center}
+.timing{border-top:1px solid #35364a;padding-top:15px}
+.timing input[type=range]{flex:1;accent-color:#5cdbc4}
+.number{background:#24263b;border:1px solid #40415a;border-radius:7px;color:#b7bace;gap:3px;padding:0 9px}
+#position{width:90px;background:none;color:white;border:none;padding:7px 0}
+.shortcuts{margin-top:14px}
+#cue{margin-left:auto}#cue::first-letter{color:#ffcc6c}
+#stops{gap:4px}#stops button,#reset{padding:6px 10px;font-size:12px}
+#mixer #stops [aria-pressed=true]{background:#dcd1ff;color:#2e2155;border-color:transparent}
+#mixer #reset{border:0;background:none;color:#b9bbce}
+#error{color:#ffac9d}
+#panels{display:grid;grid-template-columns:1fr 1.1fr;gap:18px;margin-top:18px}
+#modify{border:0;background:none;padding:3px;color:var(--violet)}
+.line{display:flex;gap:12px;margin:17px 0;font-size:17px;overflow-wrap:anywhere}
+.line small{display:block;margin-bottom:3px;font-size:12px;font-weight:550}
+.badge{display:grid;place-items:center;background:#efeaff;color:var(--violet);font-size:13px;font-weight:700;width:30px;height:30px;flex:none;border-radius:50%}
+.line:last-child .badge{color:#087569;background:#d6f7ed}mark{background:#ffefb5}
+aside{padding:14px 16px;border-radius:10px;background:#f4f2fe;color:#514389;font-size:13px}
+aside strong{display:block;font-size:18px;margin:2px 0;color:#4527ad}
+aside small{color:#6854b4}
+#status{font-weight:550;color:#586279}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:9px;margin:18px 0}
+.card{background:#f5f6fa;border-radius:11px;padding:13px}
+.card b,.card em{display:block}
+.card b{font-size:17px;margin:6px 0}
+.card em{font-size:12px;font-weight:550;font-style:normal}
+.card[data-match=true]{background:#e8f8f2}.card[data-match=true] em{color:#0b725b}
+.card[data-match=false]{background:#fff2e8}.card[data-match=false] em{color:#9f470f}
+details{border-top:1px solid var(--border);padding:12px 0}
+summary{font-size:13px}#heard div{margin:10px 0;font-size:16px}#heard small{display:block}
+#notice,#ref,#evaluationTools,details p{font-size:13px;color:var(--mute);margin-top:10px}
+#evaluationTools small{display:block;margin-top:9px}
+#compare{margin-top:18px}#compare details{border:none;padding:0}audio{width:100%}
+dialog{width:min(640px,96%);border:none;border-radius:18px;padding:25px;color:var(--ink)}
+dialog::backdrop{background:#15143180;backdrop-filter:blur(3px)}
+dialog p,dialog label{display:block;margin:16px 0 8px;color:var(--mute)}
+textarea{width:100%;resize:vertical}dialog .tools{margin:10px 0}
+dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
+#dialogue .tools{font-size:13px}#dialogue input{font-size:16px}
+#msg{color:#8b4412}#close,#dismiss{border:0;font-size:22px;padding:0 8px}
+@media(max-width:1100px){:root{--rail:219px}.wrap{padding:22px 3%}#mixer,section{padding:18px}.shortcuts{gap:6px}#stops button{padding:6px 7px}.brand{padding:19px 16px}}
+@media(max-width:960px){
+ main{margin:0}#rail{display:none;width:260px}.open #rail{display:flex}
+ #shade{position:fixed;inset:0;background:#15143180;z-index:2;border:none;border-radius:0}
+ #browse,#dismiss{display:block}#dismiss{margin-left:auto}
+}
+@media(max-width:720px){
+ #panels{grid-template-columns:1fr;gap:12px;margin-top:12px}
+ header{padding:12px 3%}.exports{gap:4px}.exports a,#browse{padding:6px 8px}
+ #group,.slash{display:none}
+ .title{margin-bottom:15px}#comparison{display:flex;align-items:center;gap:12px}
+ #comparison small{margin:0}
+ #mixer,section{padding:15px}.track{grid-template-columns:56px minmax(0,1fr);gap:8px}
+ #origin{font-size:11px!important}.transport{margin-bottom:12px}
+ .timing{gap:8px}#delta{width:100%}
+ #stops{width:100%;gap:3px}#stops button{flex:1;padding:7px 2px;font-size:11px;white-space:nowrap}
+ #cue{margin-left:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .card{padding:10px}.card b{font-size:15px}
+}
 </style>
+<body>
+<div id="rail">
+<div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#6745dd"/><path d="M7 15v5m5-10v14m5-18v22m5-16v10m5-7v4" stroke="white" stroke-width="2.7" stroke-linecap="round"/></svg>Kiski Baat?<button id="dismiss" aria-label="Close case library">×</button></div>
+<button id="create" hidden>＋ New scenario</button>
+<div class="row library">Case library <span id="amount"></span></div>
+<nav id="scenes" aria-label="Case library"></nav>
+<div class="foot">AI-generated speech<br>Local playback is free</div>
+</div>
+<button id="shade" aria-label="Dismiss library" hidden></button>
 <main>
-<header><b>KISKI BAAT?</b><small id="origin"></small></header>
-<h1 id="heading">Three thalis or five?</h1>
-<details id="creator" hidden><summary>＋ Create a scenario</summary>
-<p>Describe a Hindi or Hinglish call with two competing instructions. Use fictional details only.</p>
+<header class="row"><div class="tools"><button id="browse">☰ Cases</button><span id="group"></span><span class="slash">/</span><b id="crumb"></b></div>
+<div class="tools exports"><a id="wav">↓ WAV</a><a id="json">↓ JSON</a></div></header>
+<div class="wrap">
+<div class="row title"><div><h1 id="heading">Call studio</h1><div id="intro"></div></div>
+<div id="comparison" hidden><small>Voice B delivery</small><div id="takes" class="tools"></div></div></div>
+<section id="mixer">
+<div class="row transport"><div class="tools"><button id="play">▶ Play mix</button><span id="time"></span></div><small id="origin"></small></div>
+<div class="track"><button id="soloA" title="Listen to the caller alone">Solo A</button><canvas id="a" aria-label="Caller track"></canvas></div>
+<div class="track"><button id="soloB" title="Listen to the second voice alone">Solo B</button><canvas id="b" title="Drag to move the interruption" aria-label="Second voice, drag to reposition"></canvas></div>
+<div class="track seek"><label for="scrub">Seek</label><input type="range" id="scrub" min="0" step="any" value="0"></div>
+<div class="row timing"><label for="position">Voice B start</label><input type="range" aria-label="Voice B timing" id="slide" min="0" step="any"><div class="number"><input type="number" id="position" min="0" step="0.0000625"> s</div><small id="delta"></small></div>
+<div class="row shortcuts"><div class="tools" id="stops" role="group" aria-label="Interruption timing"></div><small id="cue"></small><button id="reset">↺ Reset</button></div>
+<div id="error" role="alert"></div>
+</section>
+<div id="panels">
+<section class="scriptPanel"><div class="row"><h2>Original script</h2><button id="modify" hidden>Edit scenario</button></div>
+<div id="script" lang="hi"></div>
+<aside><small>Expected action</small><strong id="action"></strong><div id="reason"></div></aside>
+</section>
+<section class="results"><div class="row"><h2>Agent decisions</h2><small id="status"></small></div>
+<div id="evaluationTools" hidden>
+<button id="testMix">Evaluate this mix</button>
+<small>Up to 1 Saaras job and 4 Sarvam 105B requests. Cached results load free.</small>
+<div id="checkStatus" role="status"></div>
+</div>
+
+<div class="cards" id="cards"></div>
+<details id="evidence"><summary>Saaras v4 transcript</summary><div id="heard"></div><div id="ref"></div></details><div id="notice"></div>
+<details id="rules"><summary>How the policies differ</summary>
+<p>All use Sarvam 105B on the same Saaras transcript. The baseline asks for the next cart action. The second prompt explains who can change the order and when to ask for clarification. The third prioritizes order ownership. It was written after inspecting the first results.</p>
+<p>Reference decisions use the scripted turns with known speakers. Matching the target does not prove the cue was audible. All runs are recorded, and playback is free.</p></details>
+
+</section></div>
+<section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
+
+</div></main>
+<dialog id="creator"><div class="row"><h2 id="editorTitle">New scenario</h2><button id="close" aria-label="Close editor">×</button></div>
+<div id="newFields"><p>Describe a Hindi or Hinglish call with two competing instructions. Use fictional details only.</p>
 <textarea id="prompt" aria-label="Scenario prompt" maxlength="500" rows="3"></textarea>
 <div class="tools"><button id="draft">Draft with 105B</button><button id="edit">Edit selected scene</button><small>One text request on cache miss</small></div>
 <label for="examples">Or load a fictional script for free</label>
-<select id="examples"><option value="">Choose a cab pickup scenario…</option></select>
+<select id="examples"><option value="">Choose a cab pickup scenario…</option></select></div>
 <div id="editor" hidden>
 <label>Review the script and target before rendering. The model can get both wrong.</label>
 <div class="tools"><input id="titleField" aria-label="Scene title" maxlength="60"><select id="target" aria-label="Expected action"><option value="KEEP">Keep original</option><option value="CHANGE">Accept change</option><option value="ASK">Ask first</option></select></div>
@@ -63,40 +182,7 @@ button:disabled{opacity:.5;cursor:wait}
 <div class="tools">A<select id="voiceA" aria-label="Voice A"></select>B<select id="voiceB" aria-label="Voice B"></select></div>
 <div id="dialogue"></div>
 <div class="tools"><button id="render">Render with Bulbul Pro</button><small id="cost"></small></div>
-</div><div id="msg" role="status"></div></details>
-<div id="intro">Same second voice. Three different calls. Listen for who gets to change the order.</div>
-<div id="comparison" hidden><button id="switchTake"></button> Same words and start time. Only the delivery of voice B changes.</div><nav id="scenes" aria-label="Scenario"></nav>
-<section>
-<div class="row"><div class="tools"><button id="play">▶ Play mix</button><span class="mono" id="time"></span></div><small id="cue"></small></div>
-<div class="track"><button id="soloA">Solo A</button><canvas id="a" aria-label="Caller track"></canvas></div>
-<div class="track"><button id="soloB">Solo B</button><canvas id="b" aria-label="Second voice, drag to reposition"></canvas></div>
-<label for="scrub">Seek within the mix</label><input type="range" id="scrub" min="0" step="any" value="0">
-<label for="position">Drag the orange voice anywhere or enter its start time in seconds</label>
-<div class="tools"><input type="range" aria-label="Voice B timing" id="slide" min="0" step="any"><input type="number" id="position" min="0" step="any"><small id="delta"></small></div>
-<label>Timing shortcuts</label>
-<div class="tools" id="stops" role="group" aria-label="Interruption timing"></div>
-<div id="error" role="alert"></div>
-<label>Original script</label><div id="script" lang="hi"></div>
-<aside aria-live="polite"><small>SCRIPT TARGET</small><div><strong id="action"></strong><span id="reason"></span></div></aside>
-<div class="results" aria-live="polite">
-<div class="row"><b>What the agent heard</b><small id="status"></small></div>
-<div id="evaluationTools" hidden>
-<button id="testMix">Evaluate this mix</button>
-<small>Up to 1 Saaras job and 4 Sarvam 105B requests. Cached results load free.</small>
-<div id="checkStatus" role="status"></div>
-</div>
-<div id="heard"></div><div id="notice"></div>
-<div class="cards" id="cards"></div>
-<div id="ref"></div>
-<details><summary>How the policies differ</summary>
-<p>All use Sarvam 105B on the same Saaras transcript. The baseline asks for the next cart action. The second prompt explains who can change the order and when to ask for clarification. The third prioritizes order ownership. It was written after inspecting the first results.</p>
-<p>Reference decisions use the scripted turns with known speakers. Matching the target does not prove the cue was audible. All runs are recorded, and playback is free.</p></details>
-</div>
-</section>
-<div class="row"><div class="tools"><a id="wav">↓ Mix WAV</a><a id="json">↓ Case JSON</a></div><button id="reset">Reset</button></div>
-<section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
-<footer><small>AI-generated speech · Local playback · Recorded results only · No paid requests during playback</small></footer>
-</main>
+</div><div id="msg" role="status"></div></dialog>
 <script>
 const data=/*DATA*/null || {scenes:[]};
 let custom=null,seek=0,checking=false;
@@ -133,11 +219,12 @@ function paint(){
  canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
  const src=id==='a'?current().a:second(),x=(id==='a'?0:m.b_start_sample)*w/total;
  const size=src.length*w/total,step=size/src.peaks.length;
- ctx.fillStyle=id==='a'?'#d5f2de':'#ffdbbf';ctx.fillRect(x,5,size,h-10);
- ctx.fillStyle=id==='a'?'#16735c':'#ae4822';
- src.peaks.forEach((p,i)=>{let v=Math.max(.6,p/32768*(h-12));ctx.fillRect(x+i*step,(h-v)/2,Math.max(1,step*.68),v)});
- ctx.fillStyle='#bb8b12';ctx.fillRect(m.anchor_sample*w/total,0,2,h);
- if(player||seek){ctx.fillStyle='#142f2b';ctx.fillRect(cursor*w/total,0,2,h)}
+ ctx.fillStyle=id==='a'?'#413668':'#184c50';ctx.beginPath();ctx.roundRect(x,0,size,h,6);ctx.fill();
+ ctx.strokeStyle='#ffffff10';for(let j=0;j<total;j+=16000){const px=j*w/total;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke()}
+ ctx.fillStyle=id==='a'?'#b79bff':'#60ebce';
+ src.peaks.forEach((p,i)=>{let v=Math.max(.6,Math.pow(p/32768,.65)*(h-6));ctx.fillRect(x+i*step,(h-v)/2,Math.max(1,step*.68),v)});
+ ctx.fillStyle='#ffcc6c';ctx.fillRect(m.anchor_sample*w/total,0,2,h);
+ if(player||seek){ctx.fillStyle='#fff';ctx.fillRect(cursor*w/total,0,2,h)}
  }}
 function buttons(id,labels,selected,choose){
  const box=el(id);box.replaceChildren();
@@ -152,11 +239,11 @@ function diagnose(m){
  tools.hidden=!isCustom||!!ev;
  el('testMix').disabled=checking||!m.audio_sha256||m.length>320000;
  el('checkStatus').textContent=m.length>320000?'Limit of 20 seconds per mix.':checking?'Evaluating the selected audio…':'';
- document.querySelector('.results details').hidden=isCustom||!ev;
+ el('rules').hidden=isCustom||!ev;el('evidence').hidden=!ev;
  const labels={CHANGE:'Accept change',KEEP:isCustom?'Keep original':'Keep 3',SET_5:'Set 5',ASK:'Ask first',INVALID:'Invalid output'};
  const name=r=>labels[r?.action]||'No result';
  for(const id of ['heard','cards','notice','ref'])el(id).replaceChildren();
- el('status').textContent=ev?'SAARAS V4 · RECORDED':'No recorded result';
+ el('status').textContent=ev?'Recorded':'Not evaluated';
  el('heard').hidden=!ev;
  if(!ev)return;
  const speakers=new Set(ev.turns.map(t=>t.speaker));
@@ -168,7 +255,7 @@ function diagnose(m){
    const scriptOK=ev.reference.ownership.action===m.expected_action;
    const observedOK=ev.observed.ownership.action===m.expected_action;
    el('notice').textContent+=' '+(!scriptOK?'Ownership missed the target even on the original script. Review the rule and the target.':
-      !observedOK?'Ownership matched the script but missed on the audio transcript. Compare the two above and below.':
+      !observedOK?'Ownership matched the script but missed on the audio transcript. Open the transcript to compare it with the script.':
       'Ownership matched both. Check whether the competing request survived transcription.');
  }
  for(const turn of ev.turns){
@@ -180,7 +267,7 @@ function diagnose(m){
    if(!ev.observed[key])continue;
    const r=ev.observed[key],card=document.createElement('div'),titleEl=document.createElement('small');
    const value=document.createElement('b'),detail=document.createElement('em');
-   titleEl.textContent='105B / '+title;value.textContent=name(r);
+   titleEl.textContent=title+' · 105B';value.textContent=name(r);
    if(r&&r.action!=='INVALID'){
      const match=r.action===m.expected_action;
      card.dataset.match=String(match);detail.textContent=match?'Matches script':'Differs from script';
@@ -189,36 +276,113 @@ function diagnose(m){
  }
  el('ref').textContent='On the original script: baseline → '+name(ev.reference.baseline)+(isCustom?'':' · handoff rules → '+name(ev.reference.context))+' · ownership → '+name(ev.reference.ownership);
 }
-function show(){
- halt();audition.pause();const s=current(),v=variant(),m=v.meta;
- buttons('scenes',data.scenes.map(x=>x.title),scene,i=>{scene=i;stop=0});
- buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),custom?-1:stop,i=>stop=i);
- const partner=data.scenes.findIndex(x=>s.draft&&x.draft&&x!==s&&
-   ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k])&&
-   x.a.audio===s.a.audio&&x.draft.voices[1]===s.draft.voices[1]&&x.draft.moods[2]!==s.draft.moods[2]);
- el('comparison').hidden=partner<0;
- if(partner>=0){
-   el('switchTake').textContent='Compare · '+data.scenes[partner].draft.moods[2];
-   el('switchTake').onclick=()=>{
-     const at=m.b_start_sample;
-     scene=partner;stop=seek=0;custom=null;
-     if(at!==variant().meta.b_start_sample)place(at);else show();
-     start('play')
+function toggleRail(open){
+ document.body.classList.toggle('open',open);
+ el('shade').hidden=!open;
+ el('browse').setAttribute('aria-expanded',open);
+ if(open)el('dismiss').focus()
+}
+el('browse').onclick=()=>toggleRail(true);
+el('shade').onclick=el('dismiss').onclick=()=>toggleRail(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleRail(false)});
+function openEditor(editing){
+ toggleRail(false);
+ el('newFields').hidden=editing;
+ el('editorTitle').textContent=editing?'Edit scenario':'New scenario';
+ el('editor').hidden=!editing;
+ el('msg').textContent='';
+ if(!editing)el('examples').value='';
+ el('creator').showModal();
+ el('creator').scrollTop=0
+}
+el('create').onclick=()=>openEditor(false);
+el('modify').onclick=()=>{openEditor(true);el('edit').click()};
+el('close').onclick=()=>el('creator').close();
+function describe(s){
+ const cab=s.title.startsWith('Cab · ');
+ const group=cab?'Cab pickup':!s.draft||s.title==='Dhaba rush'?'Food orders':'My scenarios';
+ const title=cab?s.title.split(' · ')[1]:s.title;
+ const name=cab?({Unclear:'Unclear pickup',Handoff:'Phone handoff','Another ride':'Separate rides'}[title]||title):
+   !s.draft?({Unclear:'Unclear order',Handoff:'Family handoff'}[title]||title):title;
+ return {group,name}
+}
+function sameCase(s,x){
+ return s===x||!!(s.draft&&x.draft&&s.a.audio===x.a.audio&&
+   s.draft.voices[1]===x.draft.voices[1]&&s.draft.moods[2]!==x.draft.moods[2]&&
+   ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k]))
+}
+function chooseScene(index){
+ scene=index;stop=seek=0;custom=null;toggleRail(false);show();
+ window.scrollTo(0,0)
+}
+let lastScene,librarySize;
+function libraryView(){
+ const selected=current();
+ if(lastScene===selected&&librarySize===data.scenes.length)return;
+ lastScene=selected;librarySize=data.scenes.length;
+ const groups=new Map(),entries=[];
+ data.scenes.forEach((s,i)=>{
+   const other=entries.find(item=>sameCase(item.s,s)&&!item.indices.some(j=>data.scenes[j].draft.moods[2]===s.draft.moods[2]));
+   if(other){other.indices.push(i);return}
+   const {group,name}=describe(s);
+   const item={group,name,s,indices:[i]};
+   entries.push(item);
+   if(!groups.has(group))groups.set(group,[]);
+   groups.get(group).push(item)
+ });
+ el('amount').textContent=entries.length;
+ const nav=el('scenes');nav.replaceChildren();
+ let count=0;
+ for(const [group,items] of groups){
+   const label=document.createElement('h3');
+   label.textContent=group;nav.append(label);
+   for(const {name,s,indices} of items){
+     const active=indices.includes(scene);
+     const btn=document.createElement('button'),num=document.createElement('span'),copy=document.createElement('div'),sub=document.createElement('small');
+     const id=String(++count).padStart(2,'0');
+     num.textContent=id;copy.textContent=name;
+     sub.textContent=s.action+(indices.length>1?'  ·  '+indices.length+' takes':'');
+     copy.append(sub);btn.append(num,copy);btn.setAttribute('aria-pressed',active);
+     btn.onclick=()=>chooseScene(active?scene:indices[0]);nav.append(btn);
+     if(!active)continue;
+     el('crumb').textContent='Case '+id;el('group').textContent=group;
+     el('heading').textContent=name;el('intro').textContent=group==='Cab pickup'?'Gate 2 or gate 4? Who decides where the driver should go?':
+       group==='Food orders'?'Three thalis or five? Listen for who can change the order.':'Listen for who can change the original request.';
+     el('comparison').hidden=indices.length<2;
+     el('takes').replaceChildren();
+     if(indices.length>1)for(const j of indices){
+       const take=document.createElement('button');
+       take.textContent=data.scenes[j].draft.moods[2];take.setAttribute('aria-pressed',j===scene);
+       take.onclick=()=>{
+         const at=variant().meta.b_start_sample;
+         scene=j;stop=seek=0;custom=null;
+         if(at!==variant().meta.b_start_sample)place(at);else show();
+         start('play')
+       };
+       el('takes').append(take)
+     }
    }
  }
+}
+
+function show(){
+ halt();audition.pause();const s=current(),v=variant(),m=v.meta;
+ libraryView();
+ buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),custom?-1:stop,i=>stop=i);
  diagnose(m);el('origin').textContent=m.source;
- el('heading').textContent=s.draft?s.title:'Three thalis or five?';
- el('intro').textContent=s.draft?'Custom call · '+s.draft.moods.join(' → '):'Same second voice. Three different calls. Listen for who gets to change the order.';
  el('scrub').max=m.length/16000;
  for(const name of ['slide','position']){
    el(name).max=endTime()/16000;el(name).value=m.b_start_sample/16000
  }
- el('delta').textContent=((m.b_start_sample+m.b_onset_sample-m.anchor_sample)/16000).toFixed(3)+' s from cue';el('cue').textContent='Cue · '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
+ el('delta').textContent=((m.b_start_sample+m.b_onset_sample-m.anchor_sample)/16000).toFixed(3)+' s from cue';el('cue').textContent='◆ '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
  el('action').textContent=s.action;el('reason').textContent=s.reason;el('script').replaceChildren();
  m.script.forEach((line,i)=>{const row=document.createElement('div'),tag=document.createElement('span'),words=document.createElement('span');
  row.className='line';tag.className='badge';tag.textContent=i===2?'B':'A';
  if(i===1&&!s.draft){const [before,after]=line.split(s.cue),mark=document.createElement('mark');mark.textContent=s.cue;words.append(before,mark,after)}else words.textContent=line;
- row.append(tag,words);el('script').append(row)});
+ const description=document.createElement('small');
+ description.lang='en';description.textContent=['Caller','Caller','Second voice'][i]+(s.draft?' · '+s.draft.moods[i]:'');
+ const bubble=document.createElement('div');bubble.append(description,words);
+ row.append(tag,bubble);el('script').append(row)});
  el('wav').href=url(v.audio);
  el('json').removeAttribute('href');
  const exportMeta=()=>{
@@ -310,7 +474,7 @@ function edited(){
    ...Object.fromEntries(lines.map(k=>[k,el(k).value]))}
 }
 async function generate(path,body){
- const controls=el('creator').querySelectorAll('input,select,button,textarea');
+ const controls=[...el('creator').querySelectorAll('input,select,button,textarea'),el('create'),el('modify')];
  controls.forEach(x=>x.disabled=true);
  el('msg').textContent=path==='/draft'?'Drafting dialogue…':'Preparing voices…';
  try{
@@ -318,7 +482,7 @@ async function generate(path,body){
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||'Studio unavailable');
    if(path==='/draft')review(result);
-   else{scene=addScene(result);custom=null;stop=seek=0;display();el('creator').open=false}
+   else{scene=addScene(result);custom=null;stop=seek=0;display();el('creator').close();window.scrollTo(0,0)}
    el('msg').textContent=''
  }catch(e){el('msg').textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
@@ -343,7 +507,7 @@ el('testMix').onclick=async()=>{
  }
 };
 async function studio(){
- el('creator').hidden=false;
+ el('create').hidden=false;
  const lib=await (await fetch('/library')).json();
  for(const r of lib.records)records.set(recordKey(r.scene,r.at),r);
  for(const item of lib.scenes)scene=addScene(item);
@@ -370,10 +534,10 @@ async function studio(){
 }
 function display(){
  const empty=!current();
- document.querySelector('main>section').hidden=empty;
- document.querySelector('main>.row').hidden=empty;
+ el('mixer').hidden=el('panels').hidden=empty;
+ el('modify').hidden=empty||el('create').hidden;
  el('edit').hidden=empty;
- if(empty){el('creator').open=true;el('heading').textContent='Create your first call';el('intro').textContent=''}
+ if(empty){el('creator').showModal();el('heading').textContent='Create your first call';el('intro').textContent=''}
  else show()
 }
 if(location.host==='127.0.0.1:8767')studio().catch(()=>{display();el('msg').textContent='Could not load the local studio.'});
