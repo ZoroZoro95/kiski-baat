@@ -123,3 +123,31 @@ Run `python -m runner.trios` for a free cache preview. To generate missing lines
 **Clean** plays A, C, then B. **0 ms** starts B and C together. Drag either interruption independently or mute C. Presets restore the original C position. The gold marker stays at the reference start of C. All three stems use gain 0.30 even with C muted. The reference judge sees authored order, excluding muted speech. The transcript labels follow first appearance and cannot establish identity.
 
 Use **Evaluate this mix** only for a new timing you want to test. The local label check is a separate diagnostic added after the pilot. If any expected speaker labels are missing or unknown, it asks for clarification. Otherwise it uses the ownership decision. It relies on knowing the number of speakers in the fixture. It can trigger unnecessary questions. The exported case includes the policy text, settings, timing, script, recorded results and local check for evaluated three-voice mixes.
+
+## Failure analysis and testing your agent
+
+Open **Failure analysis** in the local studio after recording evaluations. Each cell represents one recorded mix. Select it to replay the WAV, compare the authored script and Saaras transcript, or reopen the mixer at that timing. The review filter uses listener marks kept in this browser. Until reviewed, counts describe agreement with scripted targets only. Shared clips are correlated. Do not interpret them as independent calls.
+
+A timing flip compares a tested preset against the clean mix of the same take. A speaker gap means the cached Saaras transcript has fewer known labels than expected or an unknown speaker. These are properties of the reference pipeline. Your agent may use different speech recognition. Corrected decisions and regressions use the intersection of valid decisions with the recorded baseline. The restaurant-specific SET_5 action maps to CHANGE. The scorecard measures first-turn intent, not the exact value of a tool argument, latency or recovery.
+
+### One recording
+
+Under **Test your agent**, select a WAV and run it through your own audio-capable sandbox with external effects disabled. Start each trial with a fresh session. Log the attempted action under a version name. Manual and imported runs stay in the tab. Download **Report JSON** to keep them.
+
+### Batch testing
+
+Download the WAV test pack, or use `python -m runner.agents --export`. It includes the evaluated local Pro mixes, named by SHA-256, and a blank results template. Keep recordings private. There are no targets in the pack. The public repository contains the runner and scripts. A fresh clone needs locally rendered and evaluated calls.
+
+Map the first action from your agent's test trace to KEEP (retain original), CHANGE (accept replacement), ASK (request clarification), or INVALID (failed trial). Remove untested rows from the template, give the run a name and import the completed JSON. The browser rejects duplicates and unknown hashes. Missing and invalid responses do not count as successes.
+
+### Automated adapter
+
+Use a trusted local executable that reads one complete mono 16 kHz PCM16 WAV from stdin, creates a new sandbox session, sends the audio to your agent, inspects the simulated action and writes only JSON such as `{"action":"ASK"}` to stdout. Keep provider credentials in your own environment. No executable is accepted from the browser.
+
+```sh
+python -m runner.agents --adapter ./my-agent --name staging-v1 --limit 1
+```
+
+The adapter defaults to one recording, times out after 30 seconds per recording, and stops on the first invalid result. Provider charges may apply. Each run replaces the local report for the same name. Use a distinct name for each version. Refresh the studio and choose the run under **Decision source**.
+
+Running `python -m runner.agents` without an adapter evaluates local rules against previously cached Saaras transcripts, without any network requests. These rules were developed after inspecting the fixtures. This is an in-sample diagnostic, not an independent voice-agent benchmark.

@@ -48,6 +48,11 @@ def b64(data):
     return base64.b64encode(data).decode('ascii')
 
 
+def template():
+    web = ROOT / 'web'
+    return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->',(web/'analysis.html').read_text())
+
+
 def build(folder, out, anchors, comparison=None, label='Local fixtures'):
     clips = {name: read(folder / (name+'.wav')) for name in LINES}
     # Remove the system voice's final padding before the handoff sentence join.
@@ -82,7 +87,7 @@ def build(folder, out, anchors, comparison=None, label='Local fixtures'):
         entries.append(entry)
     payload = dict(label=label, scenes=entries, b=source(clips['five']),
                    comparison=b64(encode(read(comparison))) if comparison else None)
-    html = (ROOT / 'web/mixer.html').read_text()
+    html = template()
     (out / 'index.html').write_text(html.replace('/*DATA*/null', json.dumps(payload).replace('<', r'\u003c')))
     print(out / 'index.html')
 

@@ -143,8 +143,8 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <button id="shade" aria-label="Dismiss library" hidden></button>
 <main>
 <header class="row"><div class="tools"><button id="browse">☰ Cases</button><span id="group"></span><span class="slash">/</span><b id="crumb"></b></div>
-<div class="tools exports"><a id="wav">↓ WAV</a><a id="json">↓ JSON</a></div></header>
-<div class="wrap">
+<div class="tools exports"><button id="analysisBtn" hidden>Failure analysis</button><a id="wav">↓ WAV</a><a id="json">↓ JSON</a></div></header>
+<div class="wrap" id="room">
 <div class="row title"><div><h1 id="heading">Call studio</h1><div id="intro"></div></div>
 <div id="comparison" hidden><small>Voice B delivery</small><div id="takes" class="tools"></div></div></div>
 <section id="mixer">
@@ -341,6 +341,7 @@ function sameCase(s,x){
    ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k]))
 }
 function chooseScene(index){
+ leaveAnalysis();
  scene=index;resetThird();stop=seek=0;custom=null;toggleRail(false);show();
  window.scrollTo(0,0)
 }
@@ -606,6 +607,7 @@ async function studio(){
  const lib=await (await fetch('/library')).json();
  el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
  el('cost').dataset.remaining=lib.remaining.voice;
+ agentRuns.push(...lib.agents);
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
  for(const item of lib.scenes)scene=addScene(item);
  lib.examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
@@ -630,6 +632,7 @@ async function studio(){
  display()
 }
 function display(){
+ leaveAnalysis();
  const empty=!current();
  el('mixer').hidden=el('panels').hidden=empty;
  el('modify').hidden=empty||el('create').hidden;
@@ -637,6 +640,10 @@ function display(){
  if(empty){el('creator').showModal();el('heading').textContent='Create your first call';el('intro').textContent=''}
  else show()
 }
+const agentRuns=[];
+</script>
+<!--ANALYSIS-->
+<script>
 if(location.host==='127.0.0.1:8767')studio().catch(()=>{display();el('msg').textContent='Could not load the local studio.'});
 else display()
 </script>

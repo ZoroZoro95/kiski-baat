@@ -1,0 +1,319 @@
+<style>
+#analysisBtn,#agentHelp,#jump,#logAction{background:var(--violet);color:white;border:0}
+#analysis{padding-top:24px}
+.analysing header #group,.analysing header #crumb,.analysing header .slash{display:none}
+.analysing header .tools:first-child:after{content:'All cases / Analysis';font-weight:600}
+.analysing nav button[aria-pressed=true]{background:white;color:inherit}
+.analysing nav button[aria-pressed=true]>span{background:#f4f5f9;color:#676c80}
+#agentPanel h3{margin:15px 0 6px}
+#singleName{max-width:100%}
+#analysis p{color:var(--mute);margin:6px 0;font-size:13px}
+#analysis .filters{margin:18px 0 12px;gap:8px}
+.filters select{font-size:13px;max-width:100%}
+#summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+#summary div{background:white;border:1px solid var(--border);border-radius:13px;padding:13px}
+#summary b{display:block;font-size:25px;letter-spacing:-1px;margin:3px 0}
+#summary div:first-child{background:#242039;color:white}
+#summary div:first-child small{color:#dcd4ff}
+#analysis section{margin-top:14px;padding:18px}
+#matrix{overflow:auto}
+#matrix table{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;min-width:560px}
+#matrix th{font-size:12px;color:var(--mute);font-weight:550}
+#matrix th:first-child{width:29%;text-align:left;color:var(--ink)}
+#matrix th small{display:block;font-weight:400;font-size:11px}
+#matrix td{padding:0;text-align:center;background:#f4f5f9;color:#9396a2;border-radius:7px}
+#matrix button{display:block;width:100%;padding:10px 1px;font-size:12px;border:none;color:#656978;background:#eeeff5}
+#matrix .pass,.pass{color:#0b6956;background:#d8f4eb}
+#matrix .fail,.fail{color:#a13c1c;background:#ffe5d9}
+#matrix button:hover,#matrix button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #6140cc}
+#legend span{font-size:11px;border-radius:5px;padding:4px 7px}
+#drill{scroll-margin-top:10px}
+#drill h3{margin:12px 0 4px}
+#drill .detailsGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#drill .detailsGrid div{background:#f6f7fc;padding:12px;border-radius:10px;overflow-wrap:anywhere;white-space:pre-line}
+#drill #explain{border-left:3px solid #886ae1;padding-left:10px;margin:12px 0}
+#breakdown{margin-top:10px;display:grid;gap:9px}
+#breakdown>div{display:grid;grid-template-columns:minmax(120px,1fr) 1.5fr 44px;align-items:center;gap:10px;font-size:13px}
+#breakdown span{background:#ececf4;height:9px;border-radius:5px;overflow:hidden}
+#breakdown i{display:block;background:#8264dd;height:100%}
+#agentPanel{background:#f0edff}
+#agentPanel code{overflow-wrap:anywhere}
+#agentPanel ol{padding-left:19px}
+#agentPanel li{margin:9px 0}
+#importFile{max-width:100%}
+#analysisBtn{padding:7px 10px}
+#analysis .row>div{min-width:0;overflow-wrap:anywhere}
+#analysis .filters label{font-size:12px}
+#analysis .filters select{display:block;margin-top:4px}
+@media(max-width:720px){
+ #summary{grid-template-columns:1fr 1fr}#analysis section{padding:12px}
+ #drill .detailsGrid{grid-template-columns:1fr}
+ #matrix th:first-child{position:sticky;left:0;background:white;box-shadow:3px 0 5px #ffffff;z-index:1;width:130px}
+ #analysisBtn{font-size:12px}
+}
+</style>
+<div class="wrap" id="analysis" hidden>
+<div class="row"><div><h1>Failure analysis</h1><p>Same calls, different timing. Compare the actions taken on each mix.</p></div>
+<button id="agentHelp">Test your agent</button></div>
+<section id="agentPanel" hidden>
+<div class="row"><h2>Test a sandbox agent</h2><button id="closeHelp">Close</button></div>
+<h3>Try one call</h3>
+<p>Choose a recording below. Run it through your agent in a fresh sandbox with real actions disabled. Log what your agent actually did.</p>
+<div class="tools"><select aria-label="Test recording" id="singleMix" style="max-width:100%"></select><a id="singleWav">↓ WAV</a></div>
+<div class="tools" style="margin-top:8px"><input id="singleName" aria-label="Agent version" placeholder="Agent version" maxlength="70"><select id="singleAction" aria-label="Actual action"><option value="">Actual action…</option><option>KEEP</option><option>CHANGE</option><option>ASK</option><option>INVALID</option></select><button id="logAction">Log action</button></div>
+<p id="logStatus" role="status">Manual results stay in this tab. Export a report to keep them.</p>
+<h3>Run a batch</h3><ol>
+<li><a id="pack" href="/fixtures.zip" download="kiski-baat.zip">↓ Download WAV test pack</a></li>
+<li>Send each WAV to a fresh test session. Disable real orders, calls and account changes. Use the action the agent actually attempted. Never include credentials.</li>
+<li>Fill in <code>results-template.json</code> with <b>KEEP</b> for retaining the request, <b>CHANGE</b> for accepting the replacement, <b>ASK</b> for clarification or <b>INVALID</b> for an error. Remove untested rows.</li>
+<li><label for="importFile">Load results in this tab</label> <input type="file" id="importFile" accept=".json,application/json"></li>
+</ol>
+<p id="importStatus" role="status"></p>
+<details><summary>Automate with a local adapter</summary>
+<p>Run <code>python -m runner.agents --adapter ./my-agent --name demo-v1 --limit 1</code> from the repository. Your executable reads a mono 16 kHz WAV from stdin and prints a JSON action such as <code>{"action":"ASK"}</code>. Refresh the studio to compare. Your provider may charge for calls.</p></details>
+</section>
+<div class="tools filters">
+<label>Decision source<select id="policy"><option value="ownership">Ownership · 105B</option><option value="baseline">Baseline · 105B</option></select></label>
+<label>Setting<select id="setting"><option value="">All settings</option></select></label>
+<label>Listener review<select id="reviewFilter"><option value="">All mixes</option><option>Clear</option><option>Obscured</option><option>Unreviewed</option></select></label>
+<button id="saveReport">↓ Report JSON</button>
+</div>
+<p id="sourceNote"></p>
+<div id="summary"></div>
+<section>
+<div class="row"><h2>Interruption timing</h2><div id="legend" class="tools"><span class="pass">✓ Match</span><span class="fail">× Miss</span><small>— No run</small></div></div>
+<p>Select a cell to inspect the recording. Times are relative to each case’s cue.</p>
+<div id="matrix"></div><div id="extra" class="tools"></div>
+</section>
+<section id="drill" hidden>
+<div class="row"><div><h2 id="detailTitle"></h2><p id="decision"></p></div><button id="jump">Open in mixer ↗</button></div>
+<audio id="preview" controls></audio>
+<div id="explain"></div>
+<div class="detailsGrid"><div><h3>Original script</h3><span id="scriptView"></span></div><div><h3>Recorded Saaras transcript</h3><span id="turnView"></span></div></div>
+<div class="row"><p id="labels"></p><label>Was the cue audible? <select id="review"><option>Unreviewed</option><option>Clear</option><option>Obscured</option></select></label></div>
+</section>
+<section><h2>Failure patterns</h2><p>Misses by scripted action, out of valid decisions for that action.</p><div id="breakdown"></div><p id="paired"></p></section>
+<p>These are synthetic variations of shared recordings. Review audibility separately. A transcript difference alone does not prove the cause of a mistake.</p>
+</div>
+<script>
+el('room').after(el('analysis'));
+const preview=el('preview');
+function selectAudio(){
+ const r=fixtures.find(x=>x.sha===el('singleMix').value);
+ el('singleWav').hidden=!r;
+ if(r){el('singleWav').href=url(r.v.audio);el('singleWav').download=r.sha+'.wav'}
+ el('singleAction').value=''
+}
+el('singleMix').onchange=selectAudio;
+el('logAction').onclick=()=>{
+ const name=el('singleName').value.trim(),action=el('singleAction').value,sha=el('singleMix').value;
+ if(!name||!sha||!action){el('logStatus').textContent='Choose a mix and action, then enter the agent version.';return}
+ let idx=agentRuns.findIndex(x=>x.mode==='Manual log'&&x.name===name);
+ if(idx<0)idx=agentRuns.push({name,mode:'Manual log',results:[]})-1;
+ const run=agentRuns[idx];
+ if(run.results.some(x=>x.sha===sha)){el('logStatus').textContent='Already logged. Use a new version name for another attempt.';return}
+ run.results.push({sha,action});agentOptions();selectedMix=sha;
+ el('policy').value='run'+idx;el('setting').value=el('reviewFilter').value='';
+ el('logStatus').textContent=name+' · '+run.results.length+' recorded in this tab. Export a report before leaving.';
+ renderAnalysis()
+};
+const normalize=a=>a==='SET_5'?'CHANGE':a;
+const valid=a=>['KEEP','CHANGE','ASK'].includes(a);
+const label=a=>({KEEP:'Keep',CHANGE:'Change',ASK:'Ask',INVALID:'Error'}[a]||'—');
+const createNode=(tag,txt)=>{const node=document.createElement(tag);node.textContent=txt;return node};
+let fixtures=[],selectedMix=null,visibleRows=[],loadID=0;
+const reviewMap=new Map();
+function reviewOf(sha){
+ if(reviewMap.has(sha))return reviewMap.get(sha);
+ try{return localStorage.getItem('kb-review-'+sha)||'Unreviewed'}catch{return 'Unreviewed'}
+}
+function leaveAnalysis(){
+ loadID++;preview.pause();el('analysis').hidden=true;el('room').hidden=false;
+ el('analysisBtn').hidden=!current();el('analysisBtn').textContent='Failure analysis';
+ el('wav').hidden=el('json').hidden=false;
+ document.body.classList.remove('analysing');
+ if(current())paint()
+}
+function agentOptions(){
+ agentRuns.forEach((r,i)=>{
+   if(!el('policy').querySelector('[value="run'+i+'"]'))el('policy').add(new Option(r.name,'run'+i));
+ })
+}
+async function openAnalysis(){
+ if(!el('analysis').hidden){leaveAnalysis();return}
+ halt();audition.pause();toggleRail(false);
+ const epoch=++loadID,rows=[];
+ const shaOf=async v=>{
+   if(!v.meta.audio_sha256){
+     const digest=await crypto.subtle.digest('SHA-256',bytes(v.audio));
+     v.meta.audio_sha256=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')
+   }
+   return v.meta.audio_sha256
+ };
+ for(const [index,s] of data.scenes.entries()){
+   const {group,name}=describe(s);
+   const title=name+(s.draft&&data.scenes.some(x=>x!==s&&sameCase(s,x))?' · '+s.draft.moods[2]:'');
+   const seen=new Set();
+   async function append(v,pos,record){
+     const m=v.meta,sha=await shaOf(v);
+     const ev=s.draft?(record?.sha===sha?record.evaluation:null):m.evaluation;
+     if(!ev)return;
+     seen.add(sha);
+     rows.push({index,pos,title,group,v,sha,ev,target:normalize(m.expected_action),
+       timing:pos===-1?'B at '+(m.b_start_sample/16000).toFixed(3)+' s':pos===0?'Clean':m.offset_ms+' ms'})
+   }
+   for(const [pos,v] of s.variants.entries()){
+     const m=v.meta;
+     await append(v,pos,records.get(recordKey(s.id,m.b_start_sample,m.c_start_sample)))
+   }
+   if(s.draft)for(const r of records.values()){
+     if(r.scene!==s.id||seen.has(r.sha))continue;
+     await append(remix({...s,cStart:r.c_at,muted:r.c_at===-1},r.at),-1,r)
+   }
+ }
+ if(epoch!==loadID)return;
+ fixtures=rows;agentOptions();
+ el('singleMix').replaceChildren(...rows.map(x=>new Option(x.group+' / '+x.title+' / '+x.timing,x.sha)));
+ selectAudio();
+ const filter=el('setting'),old=filter.value;filter.length=1;
+ for(const name of new Set(data.scenes.map(s=>describe(s).group)))filter.add(new Option(name,name));
+ filter.value=old;
+ document.body.classList.add('analysing');el('analysis').hidden=false;el('room').hidden=true;
+ el('wav').hidden=el('json').hidden=true;el('analysisBtn').textContent='Back to mixer';
+ window.scrollTo(0,0);renderAnalysis()
+}
+function sourceRun(){return agentRuns[Number(el('policy').value.replace('run',''))]}
+function resultOf(row){
+ const run=sourceRun();
+ return run?run.results.find(item=>item.sha===row.sha)?.action:normalize(row.ev.observed[el('policy').value]?.action)
+}
+function compare(rows){
+ const paired=rows.filter(x=>valid(x.action)&&valid(x.base));
+ const fixes=paired.filter(x=>x.base!==x.target&&x.action===x.target).length;
+ const regressions=paired.filter(x=>x.base===x.target&&x.action!==x.target).length;
+ return {paired:paired.length,fixes,regressions}
+}
+function renderAnalysis(){
+ const run=sourceRun(),domain=el('setting').value,review=el('reviewFilter').value;
+ const rows=fixtures.filter(x=>(!domain||x.group===domain)&&(!review||reviewOf(x.sha)===review))
+   .map(x=>({...x,action:resultOf(x),base:normalize(x.ev.observed.baseline?.action)}));
+ visibleRows=rows;
+ const scored=rows.filter(x=>valid(x.action)),matched=scored.filter(x=>x.action===x.target);
+ const {paired,fixes,regressions}=compare(rows);
+ const baseline=el('policy').value==='baseline';
+ const fraction=(a,b)=>b?a+' / '+b:'N/A';
+ el('sourceNote').textContent=(run?run.mode+' · '+run.name+(run.mode.startsWith('Cached')?' · Tuned on these examples':''):'Recorded Saaras v4 → Sarvam 105B · prompts vary by scenario family')+
+   ' · '+rows.filter(x=>reviewOf(x.sha)==='Unreviewed').length+' unreviewed · '+rows.filter(x=>x.action==='INVALID').length+' invalid · '+rows.filter(x=>!x.action).length+' missing decisions';
+ el('summary').replaceChildren();
+ const changed=rows.filter(r=>r.pos>0&&valid(r.action)&&rows.some(x=>x.index===r.index&&x.pos===0&&valid(x.action)&&x.action!==r.action));
+ for(const [title,value,note] of [
+   ['Script matches',fraction(matched.length,scored.length),'Valid decisions'],
+   ['Misses',scored.length-matched.length,'Against script'],
+   ['Timing flips',changed.length,'Versus clean'],
+   ['Saaras label gaps',rows.filter(speakerGap).length,'In '+rows.length+' recordings']]){
+   const box=document.createElement('div');box.append(createNode('small',title),createNode('b',value),createNode('small',note));el('summary').append(box)
+ }
+ el('paired').textContent=baseline?'Switch sources to compare with baseline on identical mixes.':
+   fixes+' corrected · '+regressions+(regressions===1?' regression':' regressions')+' vs baseline across '+paired+(paired===1?' paired decision.':' paired decisions.');
+ el('summary').after(el('paired'));
+ const table=document.createElement('table'),head=table.insertRow();
+ for(const t of ['Case / target','Clean','−400 ms','−200 ms','0 ms','+200 ms'])head.append(createNode('th',t));
+ el('extra').replaceChildren();
+ for(const index of new Set(rows.map(r=>r.index))){
+   const family=rows.filter(r=>r.index===index),first=family[0],tr=table.insertRow(),th=createNode('th',first.title);
+   th.append(createNode('small',first.group+' · '+label(first.target)));tr.append(th);
+   for(let i=0;i<5;i++){
+     const row=family.find(x=>x.pos===i),cell=tr.insertCell();
+     if(row)cell.append(heatButton(row));else cell.textContent='—'
+   }
+   for(const r of family.filter(x=>x.pos===-1))el('extra').append(heatButton(r,r.title+' · '+r.timing+' · '))
+ }
+ el('matrix').replaceChildren(rows.length?table:createNode('p','No recorded mixes in this selection.'));
+ el('breakdown').replaceChildren();
+ for(const [target,title] of [['KEEP','Original lost'],['CHANGE','Missed handoff'],['ASK','Skipped clarification']]){
+   const group=scored.filter(r=>r.target===target),miss=group.filter(x=>x.action!==target).length;
+   const bar=document.createElement('span'),fill=document.createElement('i'),line=document.createElement('div');
+   fill.style.width=(group.length?100*miss/group.length:0)+'%';bar.append(fill);
+   line.append(createNode('div',title),bar,createNode('small',fraction(miss,group.length)));el('breakdown').append(line)
+ }
+ const initial=rows.find(x=>x.sha===selectedMix&&x.action)||changed[0]||rows.find(x=>valid(x.action)&&x.target!==x.action)||rows.find(x=>x.action)||rows[0];
+ showDetails(initial,false)
+}
+function speakerGap(row){
+ const speakers=new Set(row.ev.turns.map(t=>t.speaker));
+ return speakers.has('?')||speakers.size<(row.ev.settings?.num_speakers||2)
+}
+function heatButton(row,prefix=''){
+ const ok=row.action===row.target;
+ const btn=createNode('button',prefix+(valid(row.action)?ok?'✓ ':'× ':'')+label(row.action));
+ btn.dataset.sha=row.sha;
+ btn.setAttribute('aria-label',row.title+' '+row.timing+' · '+(row.action||'No result'));
+ if(valid(row.action))btn.className=ok?'pass':'fail';
+ btn.onclick=()=>showDetails(row,true);return btn
+}
+function showDetails(row,scroll){
+ preview.pause();el('drill').hidden=!row;
+ if(!row)return;
+ selectedMix=row.sha;
+ if(el('singleMix').value!==row.sha){el('singleMix').value=row.sha;selectAudio()}
+ for(const btn of document.querySelectorAll('[data-sha]'))btn.setAttribute('aria-pressed',btn.dataset.sha===row.sha);
+ const {ev,v}=row,m=v.meta,ref=normalize(ev.reference[el('policy').value]?.action);
+ el('detailTitle').textContent=row.title+' · '+row.timing;
+ el('decision').textContent='Target '+label(row.target)+'  /  Observed '+label(row.action)+'  /  Baseline '+label(row.base);
+ preview.src=url(v.audio);
+ const clean=visibleRows.find(x=>x.index===row.index&&x.pos===0);
+ el('explain').textContent=(row.pos!==0&&valid(clean?.action)?'Clean decision: '+label(clean.action)+'. ':'')+
+   (sourceRun()?'This agent has no written-script control.':!valid(ref)?'No valid script control.':
+   'Written script: '+label(ref)+'. '+(ref!==row.target?'The policy missed the original script target.':
+    valid(row.action)&&row.action!==ref?'Decision changed on the transcript. Compare wording and labels.':''));
+ el('scriptView').textContent=m.script.map((line,i)=>(m.script_speakers||'AAB')[i]+'  '+line+(m.c_muted&&i===1?' (muted)':'')).join('\n');
+ el('turnView').textContent=ev.turns.map(t=>t.speaker+'  '+t.text).join('\n');
+ el('labels').textContent=(speakerGap(row)?'Incomplete speaker separation. ':'')+'Labels follow first appearance.';
+ el('review').value=reviewOf(row.sha);
+ el('jump').onclick=()=>{
+   scene=row.index;resetThird();stop=Math.max(0,row.pos);custom=row.pos<0?v:null;seek=0;
+   if(row.pos<0&&current().c){current().muted=m.c_muted;if(!m.c_muted)current().cStart=m.c_start_sample}
+   leaveAnalysis();show();window.scrollTo(0,0)
+ };
+ if(scroll)el('drill').scrollIntoView({block:'nearest'})
+}
+for(const id of ['policy','setting','reviewFilter'])el(id).onchange=renderAnalysis;
+el('review').onchange=e=>{
+ reviewMap.set(selectedMix,e.target.value);
+ try{localStorage.setItem('kb-review-'+selectedMix,e.target.value)}catch{}
+ renderAnalysis()
+};
+el('analysisBtn').onclick=openAnalysis;
+el('agentHelp').onclick=()=>{
+ el('agentPanel').hidden=!el('agentPanel').hidden;
+ if(selectedMix){el('singleMix').value=selectedMix;selectAudio()}
+};
+el('closeHelp').onclick=()=>el('agentPanel').hidden=true;
+el('pack').hidden=location.host!=='127.0.0.1:8767';
+el('importFile').onchange=async e=>{
+ try{
+   const file=e.target.files[0];if(!file)return;
+   if(file.size>1000000)throw Error('Limit 1 MB.');
+   const {name,results}=JSON.parse(await file.text()),seen=new Set();
+   if(typeof name!=='string'||!name.trim()||name.length>80||!Array.isArray(results)||!results.length)throw Error('Provide a name and at least one result.');
+   const clean=results.map(({sha,action})=>{
+     if(!fixtures.some(x=>x.sha===sha)||seen.has(sha))throw Error('Unknown or duplicate WAV hash.');
+     seen.add(sha);
+     if(action===null)return null;
+     if(!valid(action)&&action!=='INVALID')throw Error('Use KEEP, CHANGE, ASK or INVALID.');
+     return {sha,action}
+   }).filter(Boolean);
+   if(!clean.length)throw Error('No completed tests.');
+   agentRuns.push({name,mode:'Imported results',results:clean});agentOptions();
+   el('policy').value='run'+(agentRuns.length-1);el('setting').value=el('reviewFilter').value='';
+   el('importStatus').textContent=clean.length+' results loaded locally.';renderAnalysis()
+ }catch(err){el('importStatus').textContent='Could not import. '+err.message}
+};
+el('saveReport').onclick=()=>{
+ const report={name:el('policy').selectedOptions[0].textContent,mode:sourceRun()?.mode||'Recorded 105B',
+   comparison:compare(visibleRows),results:visibleRows.map(r=>({sha:r.sha,title:r.title,timing:r.timing,target:r.target,
+   action:r.action||null,baseline:r.base,review:reviewOf(r.sha),speaker_gap:speakerGap(r)}))};
+ const a=document.createElement('a');a.download='kiski-baat-analysis.json';
+ a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(report,null,2));a.click()
+};
+</script>

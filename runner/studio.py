@@ -161,14 +161,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({},403)
         if self.path=='/':
             path = LOCAL/'bulbul-mixer/index.html'
-            template = path if path.exists() else ROOT/'web/mixer.html'
-            return self.send(template.read_bytes(),mime='text/html; charset=utf-8')
+            from .scenarios import template
+            page = path.read_bytes() if path.exists() else template().encode()
+            return self.send(page,mime='text/html; charset=utf-8')
+        if self.path=='/fixtures.zip':
+            from .agents import export_pack
+            with LOCK:
+                data = export_pack().read_bytes()
+            return self.send(data,mime='application/zip')
         if self.path=='/library':
+            from .agents import reports
             from .check import records
             from .experiments import cases
             from .trios import cases as trios
             scenes = [dict(s,id=key(s['draft'])) for s in library()]
-            return self.send(dict(scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
+            return self.send(dict(agents=reports(),scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
                                   examples=list(trios())+list(cases()),records=records(),
                                   remaining={k:max(0,v-len(list((STORE/k).glob('*.attempt'))))
                                              for k,v in LIMIT.items()}))
