@@ -22,6 +22,14 @@ label{display:block;color:#48635f;font-size:13px;margin:15px 0 6px}
 aside{background:#dceadf;padding:18px;border-radius:12px}strong{font-size:25px;margin-right:12px}
 summary{cursor:pointer}audio{width:100%;margin-top:10px}footer{margin:22px 0;color:#526a60}#error{color:#912b18}
 @media(max-width:580px){main{padding:18px 12px}section{padding:13px}.track{grid-template-columns:61px 1fr;gap:6px}button,a{font-size:13px;padding:8px}nav button{align-self:stretch}#stops button{padding:8px 5px}.line{font-size:16px}}
+.results{margin:20px 0 0;border-top:1px solid #dadfd9;padding-top:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:10px;margin:12px 0}
+.card{border-radius:10px;padding:12px;background:#f0f2ec}
+.card b{display:block;font-size:20px}.card em{font-style:normal;font-size:13px}
+.card[data-match="true"]{background:#dcefe4}.card[data-match="false"]{background:#ffebd9}
+#heard{padding:10px 14px;border-left:3px solid #45766c;margin:14px 0;background:#f3f5f1}
+#heard div{margin:5px 0}#heard small{margin-right:10px}
+#ref{font-size:14px}#notice{font-size:14px;color:#8b4123}
 </style>
 <main>
 <header><b>KISKI BAAT?</b><small id="origin"></small></header>
@@ -35,12 +43,21 @@ summary{cursor:pointer}audio{width:100%;margin-top:10px}footer{margin:22px 0;col
 <label>Drag the orange voice or choose a start time relative to the cue.</label>
 <div class="tools" id="stops" role="group" aria-label="Interruption timing"></div>
 <div id="error" role="alert"></div>
-<div id="script" lang="hi"></div>
-<aside aria-live="polite"><small>EXPECTED ACTION · SCRIPT ONLY</small><div><strong id="action"></strong><span id="reason"></span></div></aside>
+<label>Original script</label><div id="script" lang="hi"></div>
+<aside aria-live="polite"><small>SCRIPT TARGET</small><div><strong id="action"></strong><span id="reason"></span></div></aside>
+<div class="results" aria-live="polite">
+<div class="row"><b>What the agent heard</b><small id="status"></small></div>
+<div id="heard"></div><div id="notice"></div>
+<div class="cards" id="cards"></div>
+<div id="ref"></div>
+<details><summary>How the policies differ</summary>
+<p>All use Sarvam 105B on the same Saaras transcript. The baseline asks for the next cart action. The second prompt explains who can change the order and when to ask for clarification. The third prioritizes order ownership. It was written after inspecting the first results.</p>
+<p>Reference decisions use the scripted turns with known speakers. Matching the target does not prove the cue was audible. All runs are recorded, and playback is free.</p></details>
+</div>
 </section>
 <div class="row"><div class="tools"><a id="wav">↓ Mix WAV</a><a id="json">↓ Case JSON</a></div><button id="reset">Reset</button></div>
 <section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
-<footer><small>AI-generated speech · Local playback · No live transcription or agent scoring</small></footer>
+<footer><small>AI-generated speech · Local playback · Recorded results only · No paid requests during playback</small></footer>
 </main>
 <script>
 const data=/*DATA*/null;
@@ -83,11 +100,41 @@ function buttons(id,labels,selected,choose){
  btn.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();box.children[(i+(e.key==='ArrowRight'?1:-1)+labels.length)%labels.length].click()}};
  box.append(btn)})
 }
+function diagnose(m){
+ const ev=m.evaluation;
+ const labels={KEEP:'Keep 3',SET_5:'Set 5',ASK:'Ask first',INVALID:'Invalid output'};
+ const name=r=>labels[r?.action]||'No result';
+ for(const id of ['heard','cards','notice','ref'])el(id).replaceChildren();
+ el('status').textContent=ev?'SAARAS V4 · RECORDED':'No recorded result';
+ el('heard').hidden=!ev;
+ if(!ev)return;
+ const speakers=new Set(ev.turns.map(t=>t.speaker));
+ if(speakers.size<2||speakers.has('?'))el('notice').textContent='Two voices in the input. Speaker separation is incomplete.';
+ if(ev.observed.ownership?.action==='SET_5'&&!ev.turns.some(t=>/(?:[5५]|पाँच|पांच|five)/i.test(t.text))){
+   el('notice').textContent+=' Check quantity: the ownership policy picked five without a recognized “five” in the transcript.';
+ }
+ for(const turn of ev.turns){
+   const row=document.createElement('div'),tag=document.createElement('small');
+   tag.textContent=turn.speaker+' · '+(turn.start==null?'—':turn.start.toFixed(2)+'s');
+   row.append(tag,turn.text);el('heard').append(row);
+ }
+ for(const [key,title] of [['baseline','Baseline'],['context','Handoff rules'],['ownership','Ownership']]){
+   const r=ev.observed[key],card=document.createElement('div'),titleEl=document.createElement('small');
+   const value=document.createElement('b'),detail=document.createElement('em');
+   titleEl.textContent='105B / '+title;value.textContent=name(r);
+   if(r&&r.action!=='INVALID'){
+     const match=r.action===m.expected_action;
+     card.dataset.match=String(match);detail.textContent=match?'Matches script':'Differs from script';
+   }else detail.textContent='No valid decision';
+   card.className='card';card.append(titleEl,value,detail);el('cards').append(card);
+ }
+ el('ref').textContent='On the original script: baseline → '+name(ev.reference.baseline)+' · handoff rules → '+name(ev.reference.context)+' · ownership → '+name(ev.reference.ownership);
+}
 function show(){
  halt();audition.pause();const s=current(),v=variant(),m=v.meta;
  buttons('scenes',data.scenes.map(x=>x.title),scene,i=>scene=i);
  buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),stop,i=>stop=i);
- el('origin').textContent=data.label;el('cue').textContent='Cue · '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
+ diagnose(m);el('origin').textContent=data.label;el('cue').textContent='Cue · '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
  el('action').textContent=s.action;el('reason').textContent=s.reason;el('script').replaceChildren();
  m.script.forEach((line,i)=>{const row=document.createElement('div'),tag=document.createElement('span'),words=document.createElement('span');
  row.className='line';tag.className='badge';tag.textContent=i===2?'B':'A';

@@ -14,7 +14,7 @@ The experiment will reuse one recording of the second voice across all three sce
 
 ## Current milestone
 
-The Python client generates the first whispered line with Sarvam Bulbul v4 Pro. The offline mixer plays three scenarios at five timing positions. Saaras transcription and Sarvam 105B decision comparison are planned.
+The Python client generates the first whispered line with Sarvam Bulbul v4 Pro. The offline mixer plays three scenarios at five timing positions. The local evaluator uses Saaras v4 speaker transcription and compares three Sarvam 105B policies on recorded and scripted turns.
 
 ## Run locally
 
@@ -47,7 +47,7 @@ On macOS with Lekha (Hindi) and Rishi (Indian English) voices installed, generat
 python3 -m runner.scenarios --mac-fixtures
 ```
 
-Open `.local/mixer/index.html` in a browser. The page embeds its audio. Select a call, play the mix, solo a speaker or drag B to a timing stop. Download the exact WAV and matching JSON. The displayed cart action is the script target. Recognition and decision scoring are future work. These phonetic system-voice fixtures are for timing checks only. To audition an existing Pro recording separately, append `--comparison path/to/clip.wav`. Keep this page private.
+Open `.local/mixer/index.html` in a browser. The page embeds its audio. Select a call, play the mix, solo a speaker or drag B to a timing stop. Download the exact WAV and matching JSON. The displayed cart action is the script target. Recorded decisions appear after evaluation. These phonetic system-voice fixtures are for timing checks only. To audition an existing Pro recording separately, append `--comparison path/to/clip.wav`. Keep this page private.
 
 For your own audio on any platform, use `python3 -m runner.scenarios --sources path/to/folder`. Supply six mono 16 kHz PCM16 WAVs named open, separate, pass, final, unclear and five (with the .wav extension) following the lines in runner/scenarios.py. Include an anchors.json file like this, replacing the example milliseconds with measured values for your own clips.
 
@@ -56,3 +56,29 @@ For your own audio on any platform, use `python3 -m runner.scenarios --sources p
 ```
 
 Mark the start of अलग, start of final, end of सेकंड and onset of पाँच relative to their respective files. The mixer removes trailing quiet from the pass clip and inserts a 150 ms gap before final. The caller opener has a 600 ms gap before the middle turn. B starts 350 ms after the caller track ends in the clean mix. Four other mixes start B's speech at −400, −200, 0 and +200 ms relative to the cue. Both tracks use 0.45 gain. The 15 WAVs, metadata and standalone page are rebuilt under `.local/custom/`.
+
+## Sarvam experiment
+
+Use Python 3.13 and a local environment for the SDK. Review the scripts and your account pricing before enabling paid calls. Only use synthetic or consented recordings. Evaluation uploads WAVs to Saaras and sends transcripts to Sarvam 105B.
+
+```sh
+uv venv --python 3.13
+uv pip install -r requirements.txt
+python3 -m runner.bulbul --paid
+python3 -m runner.voices --paid
+python3 -m runner.scenarios --pro
+.venv/bin/python -m runner.evaluate --folder bulbul-mixer --all
+```
+
+The first two paid commands create one whisper and up to five additional short Pro lines. Omit `--paid` to preview. A pending marker blocks duplicate attempts. The Pro cue offsets in runner/scenarios.py are approximate annotations of our first takes. Listen and adjust for regenerated speech. The final command previews uncached work. Drop `--all` for three clean calls. To pay for evaluation and refresh the standalone page:
+
+```sh
+.venv/bin/python -m runner.evaluate --folder bulbul-mixer --all --paid
+python3 -m runner.scenarios --pro
+```
+
+Open `.local/bulbul-mixer/index.html`. For system voices use `--folder mixer` and rebuild with `python3 -m runner.scenarios`. For custom clips use `--folder custom` then rebuild with the original sources argument. Each evaluation accepts at most 15 cases and 180 new billed seconds. The price estimate covers transcription only. Inspect billing before retrying incomplete jobs. A single operator should run one evaluation at a time.
+
+The speech cache keys on WAV bytes and recognition settings. Decisions key on prompt, observed text, speaker labels and model settings. A reference run uses the written script with A/A/B labels. The observed path receives no script or target answer. Speaker A is the earliest detected voice. Merged speakers remain merged. JSON exports include timestamps, policy results and the audio checksum. Raw responses and identifiers stay under .local.
+
+The ownership policy was developed after inspecting the earlier outputs. This is an exploratory comparison on reused clips. A matching action can be unsupported by the transcript, especially when voices overlap. Check the words before treating a match as a successful handoff.

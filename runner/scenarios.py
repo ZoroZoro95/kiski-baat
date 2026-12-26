@@ -5,7 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
-from .mixer import RATE, POSITIONS, read, encode, ms, silence, mix
+from .evaluate import evaluate
+from .mixer import POSITIONS, read, encode, ms, silence, mix
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / '.local'
@@ -72,6 +73,9 @@ def build(folder, out, anchors, comparison=None, label='Local fixtures'):
             meta.update(case_id=stem, source=label, expected_action=expected, initial_cart=3,
                         script=[LINES['open'], phrase, LINES['five']], cue=word,
                         audio_sha256=hashlib.sha256(wav).hexdigest())
+            recorded = evaluate(meta)
+            if recorded:
+                meta['evaluation'] = recorded
             (out / (stem+'.wav')).write_bytes(wav)
             (out / (stem+'.json')).write_text(json.dumps(meta, ensure_ascii=False, indent=2))
             entry['variants'].append(dict(meta=meta, audio=b64(wav)))
@@ -86,9 +90,17 @@ def build(folder, out, anchors, comparison=None, label='Local fixtures'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mac-fixtures', action='store_true')
+    parser.add_argument('--pro', action='store_true')
     parser.add_argument('--sources', type=Path)
     parser.add_argument('--comparison', type=Path)
     args = parser.parse_args()
+    if args.pro:
+        if args.mac_fixtures or args.sources:
+            parser.error('Use --pro by itself')
+        build(LOCAL/'pro', LOCAL/'bulbul-mixer',
+              dict(separate=2010, final=250, unclear=765, five=115),
+              label='Bulbul v4 Pro · Simran + Mohit')
+        raise SystemExit
     if args.mac_fixtures and args.sources:
         parser.error('Choose either local fixtures or a custom directory')
     folder = args.sources or LOCAL / 'proto'
