@@ -25,9 +25,9 @@ small{font-size:12px;color:var(--mute)}
 #amount{background:#f2f3f8;color:var(--mute);padding:1px 8px;border-radius:7px;font-size:12px}
 h3,aside small{font-size:11px;letter-spacing:1.25px;font-weight:650;color:var(--mute);text-transform:uppercase}
 h3{margin:20px 10px 6px}
-nav{padding:0 12px 22px}
+nav{padding:0 12px 22px;overflow-y:auto;min-height:0;flex:1}#rail>div,#rail>#create{flex-shrink:0}
 nav button{display:flex;text-align:left;align-items:center;gap:12px;width:100%;padding:10px;border:none;border-radius:10px;font-size:14px;overflow-wrap:anywhere}
-nav button>span{font:12px ui-monospace,monospace;padding:7px;background:#f4f5f9;color:#676c80;border-radius:7px}
+nav button>span{flex:none;white-space:nowrap;font:12px ui-monospace,monospace;padding:7px;background:#f4f5f9;color:#676c80;border-radius:7px}
 nav small{display:block;font-weight:400;margin-top:1px}
 nav button[aria-pressed=true]{background:#f0edff;color:#5535bf}
 nav button[aria-pressed=true]>span{background:var(--violet);color:white}
@@ -122,6 +122,15 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
  #cue{margin-left:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .card{padding:10px}.card b{font-size:15px}
 }
+#mixer #soloC{background:#593540;color:#ffb3a4;border-color:#89505c}
+#c{touch-action:none;cursor:grab}#thirdTiming input{accent-color:#ffb3a4}
+#thirdTiming button{font-size:12px;padding:6px 10px}
+#thirdTiming button[aria-pressed=true]{background:#ffb3a4;color:#2b2030}
+.line.third .badge{color:#a53827;background:#ffe3dc}
+#contrast{margin:12px 0;padding:12px;border-radius:10px;background:#f4f5fb;font-size:13px}
+#contrast button{display:block;width:100%;text-align:left;margin-top:7px;white-space:normal}
+#contrast button[aria-pressed=true]{border-color:#795ce4;background:#f2edff}
+#contrast small{display:block;margin-top:5px}
 </style>
 <body>
 <div id="rail">
@@ -142,8 +151,10 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div class="row transport"><div class="tools"><button id="play">▶ Play mix</button><span id="time"></span></div><small id="origin"></small></div>
 <div class="track"><button id="soloA" title="Listen to the caller alone">Solo A</button><canvas id="a" aria-label="Caller track"></canvas></div>
 <div class="track"><button id="soloB" title="Listen to the second voice alone">Solo B</button><canvas id="b" title="Drag to move the interruption" aria-label="Second voice, drag to reposition"></canvas></div>
+<div class="track" id="thirdTrack" hidden><button id="soloC">Solo C</button><canvas id="c" title="Drag the context voice" aria-label="Third voice, drag to reposition"></canvas></div>
 <div class="track seek"><label for="scrub">Seek</label><input type="range" id="scrub" min="0" step="any" value="0"></div>
 <div class="row timing"><label for="position">Voice B start</label><input type="range" aria-label="Voice B timing" id="slide" min="0" step="any"><div class="number"><input type="number" id="position" min="0" step="0.0000625"> s</div><small id="delta"></small></div>
+<div class="row timing" id="thirdTiming" hidden><label for="thirdSlide">Voice C start</label><input id="thirdSlide" type="range" step="any" min="0"><small id="thirdTime"></small><button id="muteC">Mute C</button></div>
 <div class="row shortcuts"><div class="tools" id="stops" role="group" aria-label="Interruption timing"></div><small id="cue"></small><button id="reset">↺ Reset</button></div>
 <div id="error" role="alert"></div>
 </section>
@@ -153,7 +164,7 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <aside><small>Expected action</small><strong id="action"></strong><div id="reason"></div></aside>
 </section>
 <section class="results"><div class="row"><h2>Agent decisions</h2><small id="status"></small></div>
-<div id="evaluationTools" hidden>
+<div id="contrast" hidden></div><div id="evaluationTools" hidden>
 <button id="testMix">Evaluate this mix</button>
 <small>Up to 1 Saaras job and 4 Sarvam 105B requests. Cached results load free.</small>
 <div id="checkStatus" role="status"></div>
@@ -171,15 +182,19 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 </div></main>
 <dialog id="creator"><div class="row"><h2 id="editorTitle">New scenario</h2><button id="close" aria-label="Close editor">×</button></div>
 <div id="newFields"><p>Describe a Hindi or Hinglish call with two competing instructions. Use fictional details only.</p>
+<small id="allowance"></small>
+<div><label><input type="checkbox" id="three"> Draft with three speakers</label></div>
 <textarea id="prompt" aria-label="Scenario prompt" maxlength="500" rows="3"></textarea>
 <div class="tools"><button id="draft">Draft with 105B</button><button id="edit">Edit selected scene</button><small>One text request on cache miss</small></div>
 <label for="examples">Or load a fictional script for free</label>
-<select id="examples"><option value="">Choose a cab pickup scenario…</option></select></div>
+<select id="examples"><option value="">Choose a scenario…</option></select></div>
 <div id="editor" hidden>
 <label>Review the script and target before rendering. The model can get both wrong.</label>
 <div class="tools"><input id="titleField" aria-label="Scene title" maxlength="60"><select id="target" aria-label="Expected action"><option value="KEEP">Keep original</option><option value="CHANGE">Accept change</option><option value="ASK">Ask first</option></select></div>
 <div class="tools"><input id="reasonField" aria-label="Reason" maxlength="240"></div>
-<div class="tools">A<select id="voiceA" aria-label="Voice A"></select>B<select id="voiceB" aria-label="Voice B"></select></div>
+<div class="tools">A<select id="voiceA" aria-label="Voice A"></select>B<select id="voiceB" aria-label="Voice B"></select>
+Context<select id="voiceC" aria-label="Context voice"><option value="">Caller A</option></select>
+<select id="domain" aria-label="Scenario group"><option value="">General</option><option>Food delivery</option><option>Banking</option></select></div>
 <div id="dialogue"></div>
 <div class="tools"><button id="render">Render with Bulbul Pro</button><small id="cost"></small></div>
 </div><div id="msg" role="status"></div></dialog>
@@ -187,9 +202,9 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 const data=/*DATA*/null || {scenes:[]};
 let custom=null,seek=0,checking=false;
 const records=new Map();
-const recordKey=(id,at)=>id+':'+at;
+const recordKey=(id,at,c)=>[id,at,c??''].join(':');
 const second=()=>current().b||data.b;
-const endTime=()=>current().a.length+32000;
+const endTime=()=>current().a.length+32000+(current().c?current().c.length+32000:0);
 const extent=()=>endTime()+second().length;
 const el=id=>document.getElementById(id), url=s=>'data:audio/wav;base64,'+s;
 let scene=0,stop=0,player=null,mode='',frame=0;
@@ -198,11 +213,11 @@ const audition=document.querySelector('audio');
 if(data.comparison){el('compare').hidden=false;audition.src=url(data.comparison);audition.onplay=()=>halt()}
 function halt(){
  cancelAnimationFrame(frame);if(player)player.pause();player=null;mode='';
- el('play').textContent='▶ Play mix';el('soloA').textContent='Solo A';el('soloB').textContent='Solo B';paint()
+ el('play').textContent='▶ Play mix';el('soloA').textContent='Solo A';el('soloB').textContent='Solo B';el('soloC').textContent='Solo C';paint()
 }
 function start(kind){
  const same=kind===mode;halt();audition.pause();if(same)return;
- const audio=new Audio(url(({play:variant(),soloA:current().a,soloB:second()})[kind].audio));
+ const audio=new Audio(url(({play:variant(),soloA:current().a,soloB:second(),soloC:current().c})[kind].audio));
  mode=kind;player=audio;
  if(kind==='play'&&seek>0)audio.currentTime=seek;el(kind).textContent='■ Stop';el('error').textContent='';
  audio.onended=()=>{if(player===audio){seek=0;halt()}};
@@ -211,17 +226,18 @@ function start(kind){
 }
 function paint(){
  const m=variant().meta,total=extent();
- const t=player?player.currentTime:seek, cursor=t*m.rate_hz+(mode==='soloB'?m.b_start_sample:0);
+ const t=player?player.currentTime:seek, cursor=t*m.rate_hz+(mode==='soloB'?m.b_start_sample:mode==='soloC'?current().cStart:0);
  if(!player||mode==='play')el('scrub').value=t;
- el('time').textContent=t.toFixed(2)+' / '+((mode==='soloA'?current().a:mode==='soloB'?second():m).length/m.rate_hz).toFixed(2)+' s';
- for(const id of ['a','b']){
+ el('time').textContent=t.toFixed(2)+' / '+((mode==='soloA'?current().a:mode==='soloB'?second():mode==='soloC'?current().c:m).length/m.rate_hz).toFixed(2)+' s';
+ for(const id of current().c?['a','b','c']:['a','b']){
  const canvas=el(id),ctx=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
  canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
- const src=id==='a'?current().a:second(),x=(id==='a'?0:m.b_start_sample)*w/total;
+ const src=id==='b'?second():current()[id],x=(id==='a'?0:id==='b'?m.b_start_sample:current().cStart)*w/total;
+ if(id==='c'&&current().muted)ctx.globalAlpha=.32;
  const size=src.length*w/total,step=size/src.peaks.length;
- ctx.fillStyle=id==='a'?'#413668':'#184c50';ctx.beginPath();ctx.roundRect(x,0,size,h,6);ctx.fill();
+ ctx.fillStyle=id==='a'?'#413668':id==='b'?'#184c50':'#593540';ctx.beginPath();ctx.roundRect(x,0,size,h,6);ctx.fill();
  ctx.strokeStyle='#ffffff10';for(let j=0;j<total;j+=16000){const px=j*w/total;ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,h);ctx.stroke()}
- ctx.fillStyle=id==='a'?'#b79bff':'#60ebce';
+ ctx.fillStyle=id==='a'?'#b79bff':id==='b'?'#60ebce':'#ffb3a4';
  src.peaks.forEach((p,i)=>{let v=Math.max(.6,Math.pow(p/32768,.65)*(h-6));ctx.fillRect(x+i*step,(h-v)/2,Math.max(1,step*.68),v)});
  ctx.fillStyle='#ffcc6c';ctx.fillRect(m.anchor_sample*w/total,0,2,h);
  if(player||seek){ctx.fillStyle='#fff';ctx.fillRect(cursor*w/total,0,2,h)}
@@ -247,7 +263,8 @@ function diagnose(m){
  el('heard').hidden=!ev;
  if(!ev)return;
  const speakers=new Set(ev.turns.map(t=>t.speaker));
- if(speakers.size<2||speakers.has('?'))el('notice').textContent='Two voices in the input. Speaker separation is incomplete.';
+ const wanted=ev.settings?.num_speakers||2;
+ if(speakers.size<wanted||speakers.has('?'))el('notice').textContent=wanted+' voices in the mix. Speaker separation is incomplete.';
  if(ev.observed.ownership?.action==='SET_5'&&!ev.turns.some(t=>/(?:[5५]|पाँच|पांच|five)/i.test(t.text))){
    el('notice').textContent+=' Check quantity: the ownership policy picked five without a recognized “five” in the transcript.';
  }
@@ -263,11 +280,20 @@ function diagnose(m){
    tag.textContent=turn.speaker+' · '+(turn.start==null?'—':turn.start.toFixed(2)+'s');
    row.append(tag,turn.text);el('heard').append(row);
  }
- for(const [key,title] of [['baseline','Baseline'],['context','Handoff rules'],['ownership','Ownership']]){
-   if(!ev.observed[key])continue;
-   const r=ev.observed[key],card=document.createElement('div'),titleEl=document.createElement('small');
+ const methods=[['baseline','Baseline'],['context','Handoff rules'],['ownership','Ownership']];
+ const actions={...ev.observed};
+ if(current().c){
+   const gap=speakers.size<wanted||speakers.has('?');
+   actions.guard=gap?{action:'ASK'}:actions.ownership;
+   methods.push(['guard','Label check']);
+   m.label_check={rule:'Ask if expected speaker labels are missing or unknown, else use ownership',action:actions.guard.action};
+   el('notice').textContent+=' Local label check uses the known speaker count and asks if labels are missing.';
+ }
+ for(const [key,title] of methods){
+   if(!actions[key])continue;
+   const r=actions[key],card=document.createElement('div'),titleEl=document.createElement('small');
    const value=document.createElement('b'),detail=document.createElement('em');
-   titleEl.textContent=title+' · 105B';value.textContent=name(r);
+   titleEl.textContent=title+(key==='guard'?' · local':' · 105B');value.textContent=name(r);
    if(r&&r.action!=='INVALID'){
      const match=r.action===m.expected_action;
      card.dataset.match=String(match);detail.textContent=match?'Matches script':'Differs from script';
@@ -280,7 +306,10 @@ function toggleRail(open){
  document.body.classList.toggle('open',open);
  el('shade').hidden=!open;
  el('browse').setAttribute('aria-expanded',open);
- if(open)el('dismiss').focus()
+ if(open){
+   el('dismiss').focus();
+   el('scenes').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+ }
 }
 el('browse').onclick=()=>toggleRail(true);
 el('shade').onclick=el('dismiss').onclick=()=>toggleRail(false);
@@ -300,19 +329,19 @@ el('modify').onclick=()=>{openEditor(true);el('edit').click()};
 el('close').onclick=()=>el('creator').close();
 function describe(s){
  const cab=s.title.startsWith('Cab · ');
- const group=cab?'Cab pickup':!s.draft||s.title==='Dhaba rush'?'Food orders':'My scenarios';
+ const group=s.draft?.domain?s.draft.domain:cab?'Cab pickup':!s.draft||s.title==='Dhaba rush'?'Food orders':'My scenarios';
  const title=cab?s.title.split(' · ')[1]:s.title;
  const name=cab?({Unclear:'Unclear pickup',Handoff:'Phone handoff','Another ride':'Separate rides'}[title]||title):
    !s.draft?({Unclear:'Unclear order',Handoff:'Family handoff'}[title]||title):title;
  return {group,name}
 }
 function sameCase(s,x){
- return s===x||!!(s.draft&&x.draft&&s.a.audio===x.a.audio&&
+ return s===x||!!(s.draft&&x.draft&&s.a.audio===x.a.audio&&s.c?.audio===x.c?.audio&&s.draft.domain===x.draft.domain&&
    s.draft.voices[1]===x.draft.voices[1]&&s.draft.moods[2]!==x.draft.moods[2]&&
    ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k]))
 }
 function chooseScene(index){
- scene=index;stop=seek=0;custom=null;toggleRail(false);show();
+ scene=index;resetThird();stop=seek=0;custom=null;toggleRail(false);show();
  window.scrollTo(0,0)
 }
 let lastScene,librarySize;
@@ -341,12 +370,17 @@ function libraryView(){
      const btn=document.createElement('button'),num=document.createElement('span'),copy=document.createElement('div'),sub=document.createElement('small');
      const id=String(++count).padStart(2,'0');
      num.textContent=id;copy.textContent=name;
-     sub.textContent=s.action+(indices.length>1?'  ·  '+indices.length+' takes':'');
+     sub.textContent=s.action+(s.c?' · 3 voices':'')+(indices.length>1?'  ·  '+indices.length+' takes':'');
      copy.append(sub);btn.append(num,copy);btn.setAttribute('aria-pressed',active);
      btn.onclick=()=>chooseScene(active?scene:indices[0]);nav.append(btn);
      if(!active)continue;
+     requestAnimationFrame(()=>{
+       if(btn.isConnected&&btn.getBoundingClientRect().bottom>nav.getBoundingClientRect().bottom)
+         nav.scrollTop+=btn.getBoundingClientRect().bottom-nav.getBoundingClientRect().bottom+6
+     });
      el('crumb').textContent='Case '+id;el('group').textContent=group;
-     el('heading').textContent=name;el('intro').textContent=group==='Cab pickup'?'Gate 2 or gate 4? Who decides where the driver should go?':
+     el('heading').textContent=name;el('intro').textContent=group==='Banking'?'Simulated call · Can another voice reverse a cardholder’s request?':
+       group==='Food delivery'?'Doorstep or guard desk? Listen for who gets to decide.':group==='Cab pickup'?'Gate 2 or gate 4? Who decides where the driver should go?':
        group==='Food orders'?'Three thalis or five? Listen for who can change the order.':'Listen for who can change the original request.';
      el('comparison').hidden=indices.length<2;
      el('takes').replaceChildren();
@@ -355,7 +389,9 @@ function libraryView(){
        take.textContent=data.scenes[j].draft.moods[2];take.setAttribute('aria-pressed',j===scene);
        take.onclick=()=>{
          const at=variant().meta.b_start_sample;
+         const {cStart,muted}=current();
          scene=j;stop=seek=0;custom=null;
+         if(current().c){Object.assign(current(),{cStart,muted});custom=remix(current(),at);show();start('play');return}
          if(at!==variant().meta.b_start_sample)place(at);else show();
          start('play')
        };
@@ -365,10 +401,41 @@ function libraryView(){
  }
 }
 
+function contrast(s,m){
+ const box=el('contrast');box.replaceChildren();box.hidden=!s.c;
+ if(!s.c)return;
+ const title=document.createElement('b');title.textContent='Same voices · different timing';box.append(title);
+ for(const index of [0,3]){
+   const v=s.variants[index].meta;
+   const ev=records.get(recordKey(s.id,v.b_start_sample,v.c_start_sample))?.evaluation;
+   if(!ev)continue;
+   const btn=document.createElement('button'),detail=document.createElement('small');
+   const labels=new Set(ev.turns.map(t=>t.speaker).filter(t=>t!=='?')).size;
+   btn.textContent=(index?'Overlap':'Clean')+' · '+labels+'/3 speaker labels';
+   detail.textContent='Baseline '+ev.observed.baseline.action+'  /  Ownership '+ev.observed.ownership.action;
+   btn.append(detail);btn.setAttribute('aria-pressed',m===v);
+   btn.onclick=()=>{resetThird();custom=null;seek=0;stop=index;show();el('evidence').open=true;start('play')};
+   box.append(btn)
+ }
+ const hint=document.createElement('small');
+ hint.textContent='Drag B or C to test another timing. Presets restore C. Labels follow first appearance, not speaker identity.';
+ box.append(hint)
+}
 function show(){
- halt();audition.pause();const s=current(),v=variant(),m=v.meta;
+ const s=current(),v=variant(),m=v.meta;
+ el('thirdTrack').hidden=el('thirdTiming').hidden=!s.c;
+ halt();audition.pause();
+ if(s.c){
+   el('thirdSlide').max=(s.a.length+32000)/16000;
+   el('thirdSlide').value=s.cStart/16000;
+   el('thirdTime').textContent=(s.cStart/16000).toFixed(3)+' s';
+   el('muteC').textContent=s.muted?'Unmute C':'Mute C';
+   el('muteC').setAttribute('aria-pressed',s.muted);
+   el('c').style.cursor=s.muted?'default':'grab';
+ }
  libraryView();
- buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),custom?-1:stop,i=>stop=i);
+ buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),custom?-1:stop,i=>{resetThird();stop=i});
+ contrast(s,m);
  diagnose(m);el('origin').textContent=m.source;
  el('scrub').max=m.length/16000;
  for(const name of ['slide','position']){
@@ -377,17 +444,18 @@ function show(){
  el('delta').textContent=((m.b_start_sample+m.b_onset_sample-m.anchor_sample)/16000).toFixed(3)+' s from cue';el('cue').textContent='◆ '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
  el('action').textContent=s.action;el('reason').textContent=s.reason;el('script').replaceChildren();
  m.script.forEach((line,i)=>{const row=document.createElement('div'),tag=document.createElement('span'),words=document.createElement('span');
- row.className='line';tag.className='badge';tag.textContent=i===2?'B':'A';
+ row.className='line';tag.className='badge';tag.textContent=i===2?'B':i===1&&s.c?'C':'A';
+ if(i===1&&s.c)row.classList.add('third');
  if(i===1&&!s.draft){const [before,after]=line.split(s.cue),mark=document.createElement('mark');mark.textContent=s.cue;words.append(before,mark,after)}else words.textContent=line;
  const description=document.createElement('small');
- description.lang='en';description.textContent=['Caller','Caller','Second voice'][i]+(s.draft?' · '+s.draft.moods[i]:'');
+ description.lang='en';description.textContent=['Caller',s.c?(s.muted?'Context (muted)':'Context'):'Caller','Second voice'][i]+(s.draft?' · '+s.draft.moods[i]:'');
  const bubble=document.createElement('div');bubble.append(description,words);
  row.append(tag,bubble);el('script').append(row)});
  el('wav').href=url(v.audio);
  el('json').removeAttribute('href');
  const exportMeta=()=>{
    if(variant()!==v)return;
-   const record=records.get(recordKey(s.id,m.b_start_sample));
+   const record=records.get(recordKey(s.id,m.b_start_sample,m.c_start_sample));
    if(s.draft&&record?.sha===m.audio_sha256)m.evaluation=record.evaluation;
    diagnose(m);
    el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2))};
@@ -405,24 +473,50 @@ function raw(src){
 // Both stems come from runner.mixer.encode (mono PCM16 with a 44-byte WAV header).
 function remix(s,at){
  const left=raw(s.a),a=new Int16Array(left.buffer,44),b=new Int16Array(raw(s.b||data.b).buffer,44);
- const n=Math.max(a.length,at+b.length),out=new Uint8Array(44+n*2),view=new DataView(out.buffer);
+ const c=s.c&&!s.muted?new Int16Array(raw(s.c).buffer,44):null;
+ const n=Math.max(a.length,at+b.length,c?s.cStart+c.length:0),out=new Uint8Array(44+n*2),view=new DataView(out.buffer);
  out.set(left.subarray(0,44));view.setUint32(4,out.length-8,true);view.setUint32(40,n*2,true);
  const pcm=new Int16Array(out.buffer,44),meta={...s.variants[0].meta};
- for(let i=0;i<n;i++)pcm[i]=Math.round(meta.gain*((a[i]||0)+(b[i-at]||0)));
+ for(let i=0;i<n;i++)pcm[i]=Math.round(meta.gain*((a[i]||0)+(b[i-at]||0)+(c?.[i-s.cStart]||0)));
  let binary='';
  for(let i=0;i<out.length;i+=16384)binary+=String.fromCharCode(...out.subarray(i,i+16384));
- delete meta.evaluation;delete meta.audio_sha256;
+ delete meta.evaluation;delete meta.label_check;delete meta.audio_sha256;
  meta.b_start_sample=at;meta.length=n;meta.offset_ms=(at+meta.b_onset_sample-meta.anchor_sample)/16;
  meta.case_id=meta.case_id.split('-at-')[0]+'-at-'+at;
+ if(s.c){
+   meta.c_start_sample=s.muted?-1:s.cStart;
+   meta.case_id+='-c'+meta.c_start_sample;
+   meta.script_speakers=['A','C','B'];meta.c_muted=s.muted
+ }
  return {meta,audio:btoa(binary)}
 }
 function place(sample){
  const at=Math.max(0,Math.min(endTime(),Math.round(sample)));
  if(at===variant().meta.b_start_sample)return;
- const index=current().variants.findIndex(v=>v.meta.b_start_sample===at);
+ const index=current().variants.findIndex(v=>v.meta.b_start_sample===at&&v.meta.c_start_sample===variant().meta.c_start_sample);
  stop=Math.max(index,0);custom=index<0?remix(current(),at):null;
  seek=Math.min(seek,variant().meta.length/16000);show()
 }
+function resetThird(){
+ const s=current();if(s?.c){s.cStart=s.anchor;s.muted=false}
+}
+function moveThird(at,muted=false){
+ const s=current(),pos=variant().meta.b_start_sample;
+ s.cStart=Math.max(0,Math.min(s.a.length+32000,Math.round(at)));s.muted=muted;
+ const index=s.variants.findIndex(v=>!muted&&s.cStart===s.anchor&&v.meta.b_start_sample===pos);
+ stop=Math.max(index,0);custom=index<0?remix(s,pos):null;
+ seek=Math.min(seek,variant().meta.length/16000);show()
+}
+el('thirdSlide').oninput=e=>moveThird(e.target.value*16000);
+el('muteC').onclick=()=>moveThird(current().cStart,!current().muted);
+const c=el('c');let cGrab=0;
+c.onpointerdown=e=>{
+ if(current().muted)return;
+ const delta=point(e)-current().cStart;
+ cGrab=delta>=0&&delta<current().c.length?delta:0;
+ c.setPointerCapture(e.pointerId);moveThird(point(e)-cGrab)
+};
+c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))moveThird(point(e)-cGrab)};
 const b=el('b');let grab=0;
 function point(e){const r=b.getBoundingClientRect();return (e.clientX-r.left)/r.width*extent()}
 b.onpointerdown=e=>{
@@ -438,18 +532,19 @@ el('scrub').oninput=e=>{
  if(mode==='play')player.currentTime=seek;else halt();
  paint()
 };
-for(const k of ['play','soloA','soloB'])el(k).onclick=()=>start(k);
-el('reset').onclick=()=>{stop=seek=0;custom=null;show()};
+for(const k of ['play','soloA','soloB','soloC'])el(k).onclick=()=>start(k);
+el('reset').onclick=()=>{resetThird();stop=seek=0;custom=null;show()};
 window.onresize=()=>{if(current())paint()};
-function addScene({draft:d,a,b,anchor,id}){
+function addScene({draft:d,a,b,c,anchor,id}){
  const existing=data.scenes.findIndex(s=>s.id===id);
  if(existing>=0)return existing;
+ if(c)anchor+=2240;
  const meta={case_id:'studio-'+data.scenes.length,source:'Bulbul v4 Pro',script:[d.open,d.context,d.interrupt],
-   expected_action:d.target,anchor_sample:anchor,b_onset_sample:0,rate_hz:16000,gain:.45,directions:d};
+   expected_action:d.target,anchor_sample:anchor,b_onset_sample:0,rate_hz:16000,gain:c ? .30 : .45,directions:d};
  const s={id,draft:d,title:d.title,action:{KEEP:'Keep original',CHANGE:'Accept change',ASK:'Ask first'}[d.target],
-   reason:d.reason,cue:'Context starts',a,b,variants:[{meta}]};
+   reason:d.reason,cue:c?'C reference':'Context starts',a,b,c,anchor,cStart:anchor,muted:false,variants:[{meta}]};
  s.variants=[null,-400,-200,0,200].map(ms=>{
-   const v=remix(s,ms===null?a.length+5600:anchor+ms*16);
+   const v=remix(s,ms===null?(c?anchor+c.length:a.length)+5600:anchor+ms*16);
    if(ms===null)v.meta.offset_ms=null;
    return v
  });
@@ -460,17 +555,17 @@ function options(select,values){for(const v of values)select.add(new Option(v,v)
 function review(d){
  el('editor').hidden=false;
  el('titleField').value=d.title;el('reasonField').value=d.reason;el('target').value=d.target;
- el('voiceA').value=d.voices[0];el('voiceB').value=d.voices[1];
+ el('voiceA').value=d.voices[0];el('voiceB').value=d.voices[1];el('voiceC').value=d.voices[2]||'';el('domain').value=d.domain||'';
  lines.forEach((k,i)=>{el(k).value=d[k];el(k+'Mood').value=d.moods[i]});
  count()
 }
 function count(){
  const n=lines.reduce((sum,k)=>sum+el(k).value.length,0);
- el('cost').textContent=n+' characters · Up to 3 uncached Pro requests · Beta price unknown'
+ el('cost').textContent=n+' characters · '+(el('cost').dataset.remaining==='0'?'Cached lines only · Pro cap reached':'Up to 3 uncached Pro requests · Beta price unknown')
 }
 function edited(){
  return {title:el('titleField').value,reason:el('reasonField').value,target:el('target').value,
-   voices:[el('voiceA').value,el('voiceB').value],moods:lines.map(k=>el(k+'Mood').value),
+   domain:el('domain').value,voices:[el('voiceA').value,el('voiceB').value,el('voiceC').value].filter(Boolean),moods:lines.map(k=>el(k+'Mood').value),
    ...Object.fromEntries(lines.map(k=>[k,el(k).value]))}
 }
 async function generate(path,body){
@@ -482,7 +577,7 @@ async function generate(path,body){
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||'Studio unavailable');
    if(path==='/draft')review(result);
-   else{scene=addScene(result);custom=null;stop=seek=0;display();el('creator').close();window.scrollTo(0,0)}
+   else{scene=addScene(result);resetThird();custom=null;stop=seek=0;display();el('creator').close();window.scrollTo(0,0)}
    el('msg').textContent=''
  }catch(e){el('msg').textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
@@ -494,14 +589,14 @@ el('testMix').onclick=async()=>{
  let error='';
  try{
    const response=await fetch('/check',{method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({scene:s.id,at:m.b_start_sample,sha:m.audio_sha256})});
+     body:JSON.stringify({scene:s.id,at:m.b_start_sample,c_at:m.c_start_sample,sha:m.audio_sha256})});
    const r=await response.json();
    if(!response.ok)throw new Error(r.error||'Evaluation failed');
-   records.set(recordKey(r.scene,r.at),r)
+   records.set(recordKey(r.scene,r.at,r.c_at),r)
  }catch(e){error=e.message}
  finally{
    checking=false;
-   if(current()===s&&variant().meta.b_start_sample===m.b_start_sample){
+   if(current()===s&&variant().meta.audio_sha256===m.audio_sha256){
      show();el('checkStatus').textContent=error
    }else diagnose(variant().meta)
  }
@@ -509,21 +604,23 @@ el('testMix').onclick=async()=>{
 async function studio(){
  el('create').hidden=false;
  const lib=await (await fetch('/library')).json();
- for(const r of lib.records)records.set(recordKey(r.scene,r.at),r);
+ el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
+ el('cost').dataset.remaining=lib.remaining.voice;
+ for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
  for(const item of lib.scenes)scene=addScene(item);
  lib.examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
  el('examples').onchange=e=>{if(e.target.value!=='')review(lib.examples[Number(e.target.value)])};
  el('prompt').value=lib.example;
- for(const id of ['voiceA','voiceB'])options(el(id),lib.speakers);
+ for(const id of ['voiceA','voiceB','voiceC'])options(el(id),lib.speakers);
  lines.forEach((k,i)=>{
    const row=document.createElement('div'),input=document.createElement('input'),select=document.createElement('select');
-   const name=['A · Request','A · Context','B · Interruption'][i];
+   const name=['A · Request','Context','B · Interruption'][i];
    row.className='tools';input.id=k;input.maxLength=125;input.setAttribute('aria-label',name);
    select.id=k+'Mood';select.setAttribute('aria-label',name+' emotion');options(select,lib.moods);
    row.append(name,input,select);el('dialogue').append(row)
  });
  el('editor').oninput=count;
- el('draft').onclick=()=>generate('/draft',{prompt:el('prompt').value});
+ el('draft').onclick=()=>generate('/draft',{prompt:el('prompt').value,three:el('three').checked});
  el('render').onclick=()=>generate('/render',edited());
  el('edit').onclick=()=>{
    const s=current(),m=variant().meta;

@@ -62,32 +62,32 @@ def turns(result):
     for row in rows:
         label = row.get('speaker_id')
         if label is not None and label not in mapping:
-            mapping[label] = ('A', 'B')[len(mapping)] if len(mapping) < 2 else '?'
+            mapping[label] = ('A', 'B', 'C')[len(mapping)] if len(mapping) < 3 else '?'
         output.append(dict(speaker=mapping.get(label, '?'), text=row['transcript'],
                            start=row['start_time_seconds'], end=row['end_time_seconds']))
     return output
 
 
-def transcript_path(sha):
-    return CACHE / 'speech' / (key([STT, sha]) + '.json')
+def transcript_path(sha, settings=STT):
+    return CACHE / 'speech' / (key([settings, sha]) + '.json')
 
 
-def transcribe(client, files):
-    missing = {p.name: sha for p, sha in files if not transcript_path(sha).exists()}
+def transcribe(client, files, settings=STT):
+    missing = {p.name: sha for p, sha in files if not transcript_path(sha, settings).exists()}
     if not missing:
         return
-    folder = CACHE / 'jobs' / key([STT, missing])
+    folder = CACHE / 'jobs' / key([settings, missing])
     folder.mkdir(parents=True, exist_ok=True)
     receipt = folder / 'job'
     jobs = client.speech_to_text_job
     if all((folder / (name + '.json')).exists() for name in missing):
         for name, sha in missing.items():
-            save(transcript_path(sha), turns(json.loads((folder / (name + '.json')).read_text())))
+            save(transcript_path(sha, settings), turns(json.loads((folder / (name + '.json')).read_text())))
         return
     if receipt.exists():
         job = jobs.get_job(receipt.read_text())
     else:
-        job = jobs.create_job(**STT)
+        job = jobs.create_job(**settings)
         receipt.write_text(job.job_id)
         job.upload_files(file_paths=[str(p) for p, _ in files if p.name in missing])
         job.start()
@@ -100,7 +100,7 @@ def transcribe(client, files):
         if not output.exists():
             output = folder / Path(row['output_file']).name
         data = json.loads(output.read_text())
-        save(transcript_path(missing[src]), turns(data))
+        save(transcript_path(missing[src], settings), turns(data))
     if results['failed']:
         raise RuntimeError('Partial batch. Successful files cached. Inspect private job before retrying.')
 
@@ -144,7 +144,7 @@ def decide(client, rows, policy, policies=POLICIES):
             action = json.loads(answer)['action']
         except (TypeError, KeyError, ValueError):
             action = None
-        if action not in ('KEEP', 'CHANGE' if policies is CUSTOM else 'SET_5', 'ASK'):
+        if action not in ('KEEP', 'CHANGE' if policies is not POLICIES else 'SET_5', 'ASK'):
             action = 'INVALID'
         save(path, dict(action=action, tokens=result.usage.total_tokens if result.usage else None,
                         recorded=datetime.now(timezone.utc).isoformat()))

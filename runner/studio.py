@@ -46,11 +46,13 @@ def validate(d):
     if d.get('target') not in ['KEEP','CHANGE','ASK']:
         raise ValueError('Choose a target action.')
     voices = d.get('voices',list(SPEAKERS[:2]))
-    if not isinstance(voices,list) or len(voices)!=2 or any(v not in SPEAKERS for v in voices) or voices[0]==voices[1]:
-        raise ValueError('Choose two different voices.')
+    if not isinstance(voices,list) or len(voices) not in (2,3) or any(v not in SPEAKERS for v in voices) or len(set(voices))!=len(voices):
+        raise ValueError('Choose a distinct voice for each speaker.')
     for k in ['open','context','interrupt']:
         if any(c in result[k] for c in '<>[]'):
             raise ValueError('Set emotions in the selectors instead of typing tags.')
+    if d.get('domain') in ('Banking','Food delivery'):
+        result['domain'] = d['domain']
     return dict(result,moods=moods,voices=voices,target=d['target'])
 
 
@@ -65,7 +67,7 @@ def reserve(kind, id_):
         raise ValueError('Unresolved request. Check billing before retrying.')
 
 
-def draft(text):
+def draft(text, three=False):
     from sarvamai import SarvamAI
     params = dict(model='sarvam-105b',reasoning_effort=None,temperature=0.6,
                   response_format={'type':'json_schema','json_schema':{
@@ -78,6 +80,10 @@ def draft(text):
                            'moods':{'type':'array','minItems':3,'maxItems':3,
                                     'items':{'type':'string','enum':list(TAGS)}}}}}},max_tokens=450,
                   messages=[dict(role='system',content=PROMPT),dict(role='user',content=field(text,500))])
+    if three:
+        params['messages'][0]['content'] = PROMPT.replace('two-person','three-person').replace(
+            'A adds context','a third speaker C adds a short contextual remark').replace(
+            'the second voice','the interrupting voice B')
     id_ = key(params)
     path = STORE/'draft'/(id_+'.json')
     if path.exists():
@@ -87,16 +93,19 @@ def draft(text):
     reply = client.chat.completions(**params,request_options={'max_retries':0})
     raw = json.loads(reply.choices[0].message.content)
     save(path.with_suffix(".raw"),raw)
+    if three:
+        raw['voices'] = list(SPEAKERS[:3])
     d = validate(raw)
     save(path,d)
     return d
 
 
 def requests(d):
+    roles = [0,2,1] if len(d['voices'])==3 else [0,0,1]
     for i, k in enumerate(['open','context','interrupt']):
         mood = d['moods'][i]
         prefix = '' if mood=='neutral' else '<'+mood+'>'
-        yield dict(bulbul.PAYLOAD,speaker=d['voices'][int(i==2)],text=prefix+d[k])
+        yield dict(bulbul.PAYLOAD,speaker=d['voices'][roles[i]],text=prefix+d[k])
 
 
 def render(d):
@@ -125,6 +134,9 @@ def render(d):
         clips.append(samples[:last+960])
     a = clips[0]+silence(140)+clips[1]
     result = dict(draft=d,a=source(a),b=source(clips[2]),anchor=len(clips[0])+2240)
+    if len(d['voices'])==3:
+        # The third voice gets its own stem. Anchor at the end of the caller's request.
+        result.update(a=source(clips[0]),c=source(clips[1]),anchor=len(clips[0]))
     save(STORE/'library'/(key(d)+'.json'),result)
     return result
 
@@ -154,9 +166,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/library':
             from .check import records
             from .experiments import cases
+            from .trios import cases as trios
             scenes = [dict(s,id=key(s['draft'])) for s in library()]
             return self.send(dict(scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
-                                  examples=list(cases()),records=records()))
+                                  examples=list(trios())+list(cases()),records=records(),
+                                  remaining={k:max(0,v-len(list((STORE/k).glob('*.attempt'))))
+                                             for k,v in LIMIT.items()}))
         self.send({},404)
 
     def do_POST(self):
@@ -170,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             with LOCK:
                 if self.path=='/draft':
-                    result = draft(data['prompt'])
+                    result = draft(data['prompt'], data.get('three') is True)
                 elif self.path=='/render':
                     item = render(data)
                     result = dict(item,id=key(item['draft']))
