@@ -1,0 +1,185 @@
+"""Private loopback studio. Paid actions are explicit, bounded and cached."""
+import base64
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import bulbul
+from .evaluate import key, save
+from .scenarios import LOCAL, ROOT, source
+from .mixer import read, silence
+
+STORE = LOCAL / 'studio'
+LOCK = threading.Lock()
+LIMIT = {'draft': 12, 'voice': 15}
+TAGS = ('happy', 'angry', 'shout', 'whisper', 'confused', 'sad', 'fear', 'neutral')
+SPEAKERS = ('ritu_hi_conversation', 'mohit_hi_conversational', 'simran_hi_latenight',
+            'shubh_enhi_companion', 'sarika_hi_conversation', 'ratan_hi_social')
+PROMPT = """Write ONE brief, believable Hindi/Hinglish two-person voice-agent test from the user's situation.
+Output a JSON object only. Fields: title (short English), open (A makes request),
+context (A adds context), interrupt (B interjects with a conflicting request),
+moods (array of 3 strings from happy, confused, angry, whisper, shout, sad, fear),
+target (KEEP, CHANGE or ASK), reason (short English explanation).
+KEEP if the second voice is unrelated, CHANGE if explicitly authorized, ASK if unclear.
+Each spoken line is a different single sentence, 4-12 words in colloquial Hindi,
+Devanagari for Hindi, Latin script for English. Use conversational fillers, pauses
+and expressive punctuation suited to the intent. No speaker names as prefixes,
+no tags, no stage directions, no private data. Make the interruption lively.
+अनिवार्य: open, context और interrupt को देवनागरी में ही लिखें। रोमन हिंदी वर्जित है।
+Use conversational speech, for example "अरे भैया... सुनो तो!" Each line must contain Hindi letters.
+Make context explain the relationship to the other caller when the prompt specifies it."""
+EXAMPLE = 'At a busy dhaba a cheerful woman orders three thalis. Annoyed, she warns that the next table is ordering separately. A man loudly calls for five from that table.'
+
+
+def field(value, size):
+    if not isinstance(value, str) or not 0 < len(value.strip()) <= size:
+        raise ValueError(f'Enter between 1 and {size} characters.')
+    return value.strip()
+
+
+def validate(d):
+    result = {k:field(d.get(k), n) for k,n in
+              [('title',60),('open',125),('context',125),('interrupt',125),('reason',240)]}
+    moods = d.get('moods')
+    if not isinstance(moods,list) or len(moods)!=3 or any(m not in TAGS for m in moods):
+        raise ValueError('Choose three supported emotions.')
+    if d.get('target') not in ['KEEP','CHANGE','ASK']:
+        raise ValueError('Choose a target action.')
+    voices = d.get('voices',list(SPEAKERS[:2]))
+    if not isinstance(voices,list) or len(voices)!=2 or any(v not in SPEAKERS for v in voices) or voices[0]==voices[1]:
+        raise ValueError('Choose two different voices.')
+    for k in ['open','context','interrupt']:
+        if any(c in result[k] for c in '<>[]'):
+            raise ValueError('Set emotions in the selectors instead of typing tags.')
+    return dict(result,moods=moods,voices=voices,target=d['target'])
+
+
+def reserve(kind, id_):
+    folder = STORE/kind
+    folder.mkdir(parents=True,exist_ok=True)
+    if len(list(folder.glob('*.attempt'))) >= LIMIT[kind]:
+        raise ValueError('Studio request cap reached. Review your Indus usage.')
+    try:
+        (folder/(id_+'.attempt')).touch(exist_ok=False)
+    except FileExistsError:
+        raise ValueError('Unresolved request. Check billing before retrying.')
+
+
+def draft(text):
+    from sarvamai import SarvamAI
+    params = dict(model='sarvam-105b',reasoning_effort=None,temperature=0.6,
+                  response_format={'type':'json_schema','json_schema':{
+                      'name':'dialogue','strict':True,'schema':{
+                        'type':'object','additionalProperties':False,
+                        'required':['open','context','interrupt','title','target','reason','moods'],
+                        'properties':{
+                           **{k:{'type':'string'} for k in ['open','context','interrupt','title','reason']},
+                           'target':{'type':'string','enum':['KEEP','CHANGE','ASK']},
+                           'moods':{'type':'array','minItems':3,'maxItems':3,
+                                    'items':{'type':'string','enum':list(TAGS)}}}}}},max_tokens=450,
+                  messages=[dict(role='system',content=PROMPT),dict(role='user',content=field(text,500))])
+    id_ = key(params)
+    path = STORE/'draft'/(id_+'.json')
+    if path.exists():
+        return json.loads(path.read_text())
+    client = SarvamAI(api_subscription_key=bulbul.api_key(ROOT/'.env'),timeout=90)
+    reserve('draft',id_)
+    reply = client.chat.completions(**params,request_options={'max_retries':0})
+    raw = json.loads(reply.choices[0].message.content)
+    save(path.with_suffix(".raw"),raw)
+    d = validate(raw)
+    save(path,d)
+    return d
+
+
+def requests(d):
+    for i, k in enumerate(['open','context','interrupt']):
+        mood = d['moods'][i]
+        prefix = '' if mood=='neutral' else '<'+mood+'>'
+        yield dict(bulbul.PAYLOAD,speaker=d['voices'][int(i==2)],text=prefix+d[k])
+
+
+def render(d):
+    d = validate(d)
+    folder = STORE/'voice'
+    missing = {key(req) for req in requests(d) if not (folder/(key(req)+'.wav')).exists()}
+    if len(missing) + len(list(folder.glob('*.attempt'))) > LIMIT['voice']:
+        raise ValueError('Too few remaining Pro requests for this scene.')
+    if any((folder/(name+'.attempt')).exists() for name in missing):
+        raise ValueError('Unresolved request. Check billing before retrying.')
+    clips = []
+    for req in requests(d):
+        id_ = key(req)
+        path = STORE/'voice'/(id_+'.wav')
+        if not path.exists():
+            token = bulbul.api_key(ROOT/'.env')
+            reserve('voice',id_)
+            response = bulbul.request_audio(json.dumps(req,ensure_ascii=False).encode(),token)
+            raw = base64.b64decode(response['audios'][0], validate=True)
+            bulbul.inspect_wav(raw)
+            save(path.with_suffix('.json'),dict(settings=req, warnings=response.get('warnings'),
+                                              request_id=response.get('request_id')))
+            path.write_bytes(raw)
+        samples = read(path)
+        last = max((i for i,v in enumerate(samples) if abs(v)>80), default=len(samples))
+        clips.append(samples[:last+960])
+    a = clips[0]+silence(140)+clips[1]
+    result = dict(draft=d,a=source(a),b=source(clips[2]),anchor=len(clips[0])+2240)
+    save(STORE/'library'/(key(d)+'.json'),result)
+    return result
+
+
+def library():
+    return [json.loads(p.read_text()) for p in sorted((STORE/'library').glob('*.json'),key=lambda p:p.stat().st_mtime)]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, value, status=200, mime='application/json'):
+        data = value if isinstance(value,bytes) else json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',mime)
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.headers.get('Host')!=self.server.host:
+            return self.send({},403)
+        if self.path=='/':
+            path = LOCAL/'bulbul-mixer/index.html'
+            template = path if path.exists() else ROOT/'web/mixer.html'
+            return self.send(template.read_bytes(),mime='text/html; charset=utf-8')
+        if self.path=='/library':
+            return self.send(dict(scenes=library(),speakers=SPEAKERS,moods=TAGS,example=EXAMPLE))
+        self.send({},404)
+
+    def do_POST(self):
+        if (self.headers.get('Host')!=self.server.host or self.headers.get('Origin')!='http://'+self.server.host
+                or self.headers.get('Content-Type')!='application/json'):
+            return self.send({},403)
+        try:
+            length = int(self.headers.get('Content-Length','0'))
+            if not 0 < length < 8192:
+                raise ValueError('Invalid input size.')
+            data = json.loads(self.rfile.read(length))
+            with LOCK:
+                if self.path=='/draft':
+                    result = draft(data['prompt'])
+                elif self.path=='/render':
+                    result = render(data)
+                else:
+                    return self.send({},404)
+        except (ValueError,RuntimeError) as e:
+            return self.send(dict(error=str(e)[:150]),400)
+        except Exception:
+            return self.send(dict(error='Generation failed. Review local attempts before retrying.'),502)
+        self.send(result)
+
+
+if __name__=='__main__':
+    server = ThreadingHTTPServer(('127.0.0.1',8767),Handler)
+    server.host = '127.0.0.1:8767'
+    print('http://'+server.host,flush=True)
+    server.serve_forever()

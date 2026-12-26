@@ -10,15 +10,15 @@ A customer orders three thalis. Someone else says **“पाँच कर द�
 | फ़ोन मेरे भाई को दे रही हूँ। वो final quantity बताएँगे। | Set five. The caller handed over the order. |
 | एक सेकंड… | Ask before changing the cart. |
 
-The experiment will reuse one recording of the second voice across all three scenarios. Moving it across a word like **अलग** lets us test whether speech recognition and the cart decision change together.
+The experiment reuses one recording of the second voice across all three scenarios. Moving it across a word like **अलग** lets us test whether speech recognition and the cart decision change together.
 
 ## Current milestone
 
-The Python client generates the first whispered line with Sarvam Bulbul v4 Pro. The offline mixer plays three scenarios at five timing positions. The local evaluator uses Saaras v4 speaker transcription and compares three Sarvam 105B policies on recorded and scripted turns.
+Bulbul v4 Pro voices both callers. Drag the interruption freely or select one of five reproducible timing presets. The local evaluator uses Saaras v4 speaker transcription and compares three Sarvam 105B policies on recorded and scripted turns.
 
 ## Run locally
 
-Use Python 3.9 or later from the repository root. This milestone uses only the standard library. Preview the request and run the offline tests without an API key.
+Use Python 3.9 or later from the repository root. The offline tools use only the standard library. Preview the request and run the offline tests without an API key.
 
 ```sh
 python3 -m runner.bulbul
@@ -35,6 +35,22 @@ On a cache miss this sends one potentially billable request. It validates the re
 
 A repeat with the same settings reuses the saved WAV. If a request fails, the client leaves a `pending` marker to prevent accidental resubmission. Check the error and Indus usage first. Remove only the corresponding marker if you decide to retry. Keep generated audio and logs private.
 
+## Custom scenario studio
+
+Install the SDK from requirements.txt in your virtual environment, set the key as above, then run:
+
+```sh
+python -m runner.studio
+```
+
+Open http://127.0.0.1:8767/ locally. The server also loads the three controlled scenarios if you built them with `python -m runner.scenarios --pro` using the current template.
+
+1. Expand Create a scenario. Describe a fictional conflict in up to 500 characters. Draft sends one uncached request to Sarvam 105B. Editing an existing scene skips that request.
+2. Check who owns the request and correct the proposed target. Edit the Hindi or Hinglish lines, voices and emotions. Render sends up to three new Bulbul v4 Pro requests. Only changed speech inputs need new audio.
+3. Drag B, enter seconds or scrub playback. The gold cue marks the start of the context clip for custom scenes. Playback, mixing and downloads are local. Only the original preset mixes can show recorded evaluations. Export your WAV and case JSON before leaving a custom position.
+
+Prompts and dialogue sent for generation must contain no personal information. The private .local/studio cache persists across restarts. The studio allows 12 draft attempts and 15 voice attempts total in that cache, including failures. These are request limits, not a rupee guarantee. Check Indus usage before resolving a failed .attempt marker. There are no automatic retries. Keep the server on loopback and keep the cache private.
+
 ## Evaluation goal
 
 Compare the observed transcript with the intended lines, then evaluate the decision on both. Track wrong changes, missed handoffs and unnecessary questions separately. This is a simulated order. No real purchase is made.
@@ -47,7 +63,7 @@ On macOS with Lekha (Hindi) and Rishi (Indian English) voices installed, generat
 python3 -m runner.scenarios --mac-fixtures
 ```
 
-Open `.local/mixer/index.html` in a browser. The page embeds its audio. Select a call, play the mix, solo a speaker or drag B to a timing stop. Download the exact WAV and matching JSON. The displayed cart action is the script target. Recorded decisions appear after evaluation. These phonetic system-voice fixtures are for timing checks only. To audition an existing Pro recording separately, append `--comparison path/to/clip.wav`. Keep this page private.
+Open `.local/mixer/index.html` in a browser. The page embeds its audio. Select a call, play the mix, solo a speaker or drag B freely. Download the exact WAV and matching JSON. The displayed cart action is the script target. Recorded decisions appear after evaluation. These phonetic system-voice fixtures are for timing checks only. To audition an existing Pro recording separately, append `--comparison path/to/clip.wav`. Keep this page private.
 
 For your own audio on any platform, use `python3 -m runner.scenarios --sources path/to/folder`. Supply six mono 16 kHz PCM16 WAVs named open, separate, pass, final, unclear and five (with the .wav extension) following the lines in runner/scenarios.py. Include an anchors.json file like this, replacing the example milliseconds with measured values for your own clips.
 
