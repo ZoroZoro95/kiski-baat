@@ -14,7 +14,7 @@ The experiment will reuse one recording of the second voice across all three sce
 
 ## Current milestone
 
-The Python client generates the first whispered line with Sarvam Bulbul v4 Pro. The mixer, Saaras transcription, Sarvam 105B decision comparison and interactive replay are planned.
+The Python client generates the first whispered line with Sarvam Bulbul v4 Pro. The offline mixer plays three scenarios at five timing positions. Saaras transcription and Sarvam 105B decision comparison are planned.
 
 ## Run locally
 
@@ -38,3 +38,21 @@ A repeat with the same settings reuses the saved WAV. If a request fails, the cl
 ## Evaluation goal
 
 Compare the observed transcript with the intended lines, then evaluate the decision on both. Track wrong changes, missed handoffs and unnecessary questions separately. This is a simulated order. No real purchase is made.
+
+## Offline mixer
+
+On macOS with Lekha (Hindi) and Rishi (Indian English) voices installed, generate a private listening page with no API calls.
+
+```sh
+python3 -m runner.scenarios --mac-fixtures
+```
+
+Open `.local/mixer/index.html` in a browser. The page embeds its audio. Select a call, play the mix, solo a speaker or drag B to a timing stop. Download the exact WAV and matching JSON. The displayed cart action is the script target. Recognition and decision scoring are future work. These phonetic system-voice fixtures are for timing checks only. To audition an existing Pro recording separately, append `--comparison path/to/clip.wav`. Keep this page private.
+
+For your own audio on any platform, use `python3 -m runner.scenarios --sources path/to/folder`. Supply six mono 16 kHz PCM16 WAVs named open, separate, pass, final, unclear and five (with the .wav extension) following the lines in runner/scenarios.py. Include an anchors.json file like this, replacing the example milliseconds with measured values for your own clips.
+
+```json
+{"separate":850, "final":250, "unclear":700, "five":0}
+```
+
+Mark the start of अलग, start of final, end of सेकंड and onset of पाँच relative to their respective files. The mixer removes trailing quiet from the pass clip and inserts a 150 ms gap before final. The caller opener has a 600 ms gap before the middle turn. B starts 350 ms after the caller track ends in the clean mix. Four other mixes start B's speech at −400, −200, 0 and +200 ms relative to the cue. Both tracks use 0.45 gain. The 15 WAVs, metadata and standalone page are rebuilt under `.local/custom/`.

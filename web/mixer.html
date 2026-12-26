@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiski Baat? — Listening room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f1e9;color:#162f2b;font:16px/1.45 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:32px 20px}
+header,nav,.row,.tools,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}h1{font-size:clamp(32px,6vw,55px);letter-spacing:-.06em;margin:8px 0}
+small,.mono{font:12px/1.5 ui-monospace,monospace}header{border-bottom:1px solid #bfcac0;padding-bottom:12px}
+button,a{font:inherit;font-size:14px;font-weight:600;color:inherit;border:1px solid #bcc6bb;background:transparent;border-radius:9px;padding:10px 15px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{border-color:#23846b}button[aria-pressed=true],#play{background:#163f37;color:white;border-color:transparent}
+nav{gap:6px;margin:14px 0}nav button{flex:1}
+section{padding:22px;background:#fffefa;border:1px solid #d6d9cc;border-radius:18px;margin:16px 0}
+.track{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center;margin:12px 0}
+canvas{display:block;width:100%;height:82px;border-radius:8px;background:#f3f5f1}
+#b{touch-action:none;cursor:ew-resize}#play{min-width:120px}#stops{gap:5px}#stops button{font-size:13px;padding:8px 10px}
+#stops button[aria-pressed=true]{background:#a64725}
+label{display:block;color:#48635f;font-size:13px;margin:15px 0 6px}
+.line{margin:12px 0;font-size:18px}.badge{display:inline-grid;place-items:center;border-radius:50%;width:27px;height:27px;background:#d5f2de;font:bold 13px system-ui}
+.line:last-child .badge{background:#ffdbbf}.line span+span{flex:1}mark{background:#fce9a6;color:inherit}
+aside{background:#dceadf;padding:18px;border-radius:12px}strong{font-size:25px;margin-right:12px}
+summary{cursor:pointer}audio{width:100%;margin-top:10px}footer{margin:22px 0;color:#526a60}#error{color:#912b18}
+@media(max-width:580px){main{padding:18px 12px}section{padding:13px}.track{grid-template-columns:61px 1fr;gap:6px}button,a{font-size:13px;padding:8px}nav button{align-self:stretch}#stops button{padding:8px 5px}.line{font-size:16px}}
+</style>
+<main>
+<header><b>KISKI BAAT?</b><small id="origin"></small></header>
+<h1>Three thalis or five?</h1>
+<div>Same second voice. Three different calls. Listen for who gets to change the order.</div>
+<nav id="scenes" aria-label="Scenario"></nav>
+<section>
+<div class="row"><div class="tools"><button id="play">▶ Play mix</button><span class="mono" id="time"></span></div><small id="cue"></small></div>
+<div class="track"><button id="soloA">Solo A</button><canvas id="a" aria-label="Caller track"></canvas></div>
+<div class="track"><button id="soloB">Solo B</button><canvas id="b" aria-label="Second voice, drag to reposition"></canvas></div>
+<label>Drag the orange voice or choose a start time relative to the cue.</label>
+<div class="tools" id="stops" role="group" aria-label="Interruption timing"></div>
+<div id="error" role="alert"></div>
+<div id="script" lang="hi"></div>
+<aside aria-live="polite"><small>EXPECTED ACTION · SCRIPT ONLY</small><div><strong id="action"></strong><span id="reason"></span></div></aside>
+</section>
+<div class="row"><div class="tools"><a id="wav">↓ Mix WAV</a><a id="json">↓ Case JSON</a></div><button id="reset">Reset</button></div>
+<section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
+<footer><small>AI-generated speech · Local playback · No live transcription or agent scoring</small></footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id), url=s=>'data:audio/wav;base64,'+s;
+let scene=0,stop=0,player=null,mode='',frame=0;
+const current=()=>data.scenes[scene], variant=()=>current().variants[stop];
+const audition=document.querySelector('audio');
+if(data.comparison){el('compare').hidden=false;audition.src=url(data.comparison);audition.onplay=()=>halt()}
+function halt(){
+ cancelAnimationFrame(frame);if(player)player.pause();player=null;mode='';
+ el('play').textContent='▶ Play mix';el('soloA').textContent='Solo A';el('soloB').textContent='Solo B';paint()
+}
+function start(kind){
+ const same=kind===mode;halt();audition.pause();if(same)return;
+ const audio=new Audio(url(({play:variant(),soloA:current().a,soloB:data.b})[kind].audio));
+ mode=kind;player=audio;el(kind).textContent='■ Stop';el('error').textContent='';
+ audio.onended=()=>{if(player===audio)halt()};
+ audio.play().catch(()=>{if(player===audio){halt();el('error').textContent='Playback failed. Try downloading the WAV.'}});
+ function tick(){if(audio===player){paint();frame=requestAnimationFrame(tick)}}tick()
+}
+function paint(){
+ const m=variant().meta,total=Math.max(...current().variants.map(v=>v.meta.length));
+ const t=player?player.currentTime:0, cursor=t*m.rate_hz+(mode==='soloB'?m.b_start_sample:0);
+ el('time').textContent=t.toFixed(2)+' / '+((mode==='soloA'?current().a:mode==='soloB'?data.b:m).length/m.rate_hz).toFixed(2)+' s';
+ for(const id of ['a','b']){
+ const canvas=el(id),ctx=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+ canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
+ const src=id==='a'?current().a:data.b,x=(id==='a'?0:m.b_start_sample)*w/total;
+ const size=src.length*w/total,step=size/src.peaks.length;
+ ctx.fillStyle=id==='a'?'#d5f2de':'#ffdbbf';ctx.fillRect(x,5,size,h-10);
+ ctx.fillStyle=id==='a'?'#16735c':'#ae4822';
+ src.peaks.forEach((p,i)=>{let v=Math.max(.6,p/32768*(h-12));ctx.fillRect(x+i*step,(h-v)/2,Math.max(1,step*.68),v)});
+ ctx.fillStyle='#bb8b12';ctx.fillRect(m.anchor_sample*w/total,0,2,h);
+ if(player){ctx.fillStyle='#142f2b';ctx.fillRect(cursor*w/total,0,2,h)}
+ }}
+function buttons(id,labels,selected,choose){
+ const box=el(id);box.replaceChildren();
+ labels.forEach((text,i)=>{const btn=document.createElement('button');btn.textContent=text;
+ btn.setAttribute('aria-pressed',i===selected);btn.onclick=()=>{choose(i);show();box.children[i].focus({preventScroll:true})};
+ btn.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();box.children[(i+(e.key==='ArrowRight'?1:-1)+labels.length)%labels.length].click()}};
+ box.append(btn)})
+}
+function show(){
+ halt();audition.pause();const s=current(),v=variant(),m=v.meta;
+ buttons('scenes',data.scenes.map(x=>x.title),scene,i=>scene=i);
+ buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),stop,i=>stop=i);
+ el('origin').textContent=data.label;el('cue').textContent='Cue · '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
+ el('action').textContent=s.action;el('reason').textContent=s.reason;el('script').replaceChildren();
+ m.script.forEach((line,i)=>{const row=document.createElement('div'),tag=document.createElement('span'),words=document.createElement('span');
+ row.className='line';tag.className='badge';tag.textContent=i===2?'B':'A';
+ if(i===1){const [before,after]=line.split(s.cue),mark=document.createElement('mark');mark.textContent=s.cue;words.append(before,mark,after)}else words.textContent=line;
+ row.append(tag,words);el('script').append(row)});
+ el('wav').href=url(v.audio);el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2));
+ for(const ext of ['wav','json'])el(ext).download=m.case_id+'.'+ext
+}
+const b=el('b');let grab=0;
+b.onpointerdown=e=>{const r=b.getBoundingClientRect(),total=Math.max(...current().variants.map(v=>v.meta.length));
+ const at=(e.clientX-r.left)/r.width*total,delta=at-variant().meta.b_start_sample;
+ grab=delta>=0&&delta<data.b.length?delta:0;b.setPointerCapture(e.pointerId);move(e)};
+function move(e){if(!b.hasPointerCapture(e.pointerId))return;
+ const vs=current().variants,r=b.getBoundingClientRect(),at=(e.clientX-r.left)/r.width*Math.max(...vs.map(v=>v.meta.length))-grab;
+ const dist=i=>Math.abs(vs[i].meta.b_start_sample-at);
+ const next=vs.reduce((j,v,i)=>dist(i)<dist(j)?i:j,stop);
+ if(next!==stop){stop=next;show()}}
+b.onpointermove=move;
+for(const k of ['play','soloA','soloB'])el(k).onclick=()=>start(k);
+el('reset').onclick=()=>{scene=stop=0;show()};window.onresize=paint;show();
+</script>
+</html>
