@@ -47,9 +47,19 @@ Open http://127.0.0.1:8767/ locally. The server also loads the three controlled 
 
 1. Expand Create a scenario. Describe a fictional conflict in up to 500 characters. Draft sends one uncached request to Sarvam 105B. Editing an existing scene skips that request.
 2. Check who owns the request and correct the proposed target. Edit the Hindi or Hinglish lines, voices and emotions. Render sends up to three new Bulbul v4 Pro requests. Only changed speech inputs need new audio.
-3. Drag B, enter seconds or scrub playback. The gold cue marks the start of the context clip for custom scenes. Playback, mixing and downloads are local. Only the original preset mixes can show recorded evaluations. Export your WAV and case JSON before leaving a custom position.
+3. Drag B, enter seconds or scrub playback. The gold cue marks the start of the context clip for custom scenes. Playback, mixing and downloads are local. Select **Evaluate this mix** to run a new custom check. Changing timing clears results unless the exact mix has been evaluated. Export your WAV and case JSON before leaving a custom position.
 
-Prompts and dialogue sent for generation must contain no personal information. The private .local/studio cache persists across restarts. The studio allows 12 draft attempts and 15 voice attempts total in that cache, including failures. These are request limits, not a rupee guarantee. Check Indus usage before resolving a failed .attempt marker. There are no automatic retries. Keep the server on loopback and keep the cache private.
+Prompts and dialogue sent for generation must contain no personal information. The private .local/studio cache persists across restarts. The studio allows 12 draft attempts, 15 voice attempts and 15 custom checks total in that cache, including failures. These are request limits, not a rupee guarantee. Check Indus usage before resolving a failed .attempt marker. There are no automatic retries. Keep the server on loopback and keep the cache private.
+
+## Cab pickup experiment
+
+A caller asks for gate two. Someone else calls out for gate four. Should the driver stay, switch gates or confirm first? The fictional scripts cover another passenger calling a separate cab, an explicit handoff to a brother and an unclear interruption. The last case pairs a neutral delivery with a shout.
+
+Choose a script in the studio or preview the number of missing Pro clips with `python -m runner.experiments`. Add `--paid` to generate all four takes with up to six short Pro requests. Reload the studio. Use **Compare** on the unclear pair to preserve the interruption start while switching delivery. The clips may differ in duration and pronunciation as well as volume.
+
+Try **Clean** and **0 ms** for each scene. The latter starts the competing voice at the beginning of the context clip. Each uncached evaluation takes audio up to 20 seconds, sends one Saaras v4 job at most and uses up to four 105B decisions. Both the baseline and the ownership prompt see the transcript separately from the canonical A-A-B script. Neither gets the target or the rationale. The script preserves authored turn order even when you drag the interruption earlier. Speaker letters in the transcript follow first appearance and can differ from the scripted roles.
+
+In our small pilot, the baseline kept gate two on neutral overlapping speech and asked for clarification on the shouted overlap. The ownership prompt kept gate two even on the explicit handoff. These are observations from individual synthetic takes. Compare the transcripts and scripted decisions before attributing a change to delivery.
 
 ## Evaluation goal
 

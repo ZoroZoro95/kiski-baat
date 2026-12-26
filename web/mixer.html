@@ -39,7 +39,12 @@ textarea{width:100%;resize:vertical;margin:10px 0}input[type=range]{padding:0;ac
 button:disabled{opacity:.5;cursor:wait}
 #msg{margin-top:8px;font-size:14px}
 #scrub{width:100%}#position{width:110px}
-#scenes{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}
+#scenes{padding-bottom:4px}
+#testMix{background:#163f37;color:white}
+#evaluationTools{margin:14px 0}
+#evaluationTools small{display:block;margin:7px 0}
+#comparison{border-left:3px solid #a64725;padding:10px 14px;background:#fff5eb;margin:12px 0}
+[hidden]{display:none!important}
 #scenes button{white-space:nowrap}
 </style>
 <main>
@@ -49,6 +54,8 @@ button:disabled{opacity:.5;cursor:wait}
 <p>Describe a Hindi or Hinglish call with two competing instructions. Use fictional details only.</p>
 <textarea id="prompt" aria-label="Scenario prompt" maxlength="500" rows="3"></textarea>
 <div class="tools"><button id="draft">Draft with 105B</button><button id="edit">Edit selected scene</button><small>One text request on cache miss</small></div>
+<label for="examples">Or load a fictional script for free</label>
+<select id="examples"><option value="">Choose a cab pickup scenario…</option></select>
 <div id="editor" hidden>
 <label>Review the script and target before rendering. The model can get both wrong.</label>
 <div class="tools"><input id="titleField" aria-label="Scene title" maxlength="60"><select id="target" aria-label="Expected action"><option value="KEEP">Keep original</option><option value="CHANGE">Accept change</option><option value="ASK">Ask first</option></select></div>
@@ -58,7 +65,7 @@ button:disabled{opacity:.5;cursor:wait}
 <div class="tools"><button id="render">Render with Bulbul Pro</button><small id="cost"></small></div>
 </div><div id="msg" role="status"></div></details>
 <div id="intro">Same second voice. Three different calls. Listen for who gets to change the order.</div>
-<nav id="scenes" aria-label="Scenario"></nav>
+<div id="comparison" hidden><button id="switchTake"></button> Same words and start time. Only the delivery of voice B changes.</div><nav id="scenes" aria-label="Scenario"></nav>
 <section>
 <div class="row"><div class="tools"><button id="play">▶ Play mix</button><span class="mono" id="time"></span></div><small id="cue"></small></div>
 <div class="track"><button id="soloA">Solo A</button><canvas id="a" aria-label="Caller track"></canvas></div>
@@ -73,6 +80,11 @@ button:disabled{opacity:.5;cursor:wait}
 <aside aria-live="polite"><small>SCRIPT TARGET</small><div><strong id="action"></strong><span id="reason"></span></div></aside>
 <div class="results" aria-live="polite">
 <div class="row"><b>What the agent heard</b><small id="status"></small></div>
+<div id="evaluationTools" hidden>
+<button id="testMix">Evaluate this mix</button>
+<small>Up to 1 Saaras job and 4 Sarvam 105B requests. Cached results load free.</small>
+<div id="checkStatus" role="status"></div>
+</div>
 <div id="heard"></div><div id="notice"></div>
 <div class="cards" id="cards"></div>
 <div id="ref"></div>
@@ -87,7 +99,9 @@ button:disabled{opacity:.5;cursor:wait}
 </main>
 <script>
 const data=/*DATA*/null || {scenes:[]};
-let custom=null,seek=0;
+let custom=null,seek=0,checking=false;
+const records=new Map();
+const recordKey=(id,at)=>id+':'+at;
 const second=()=>current().b||data.b;
 const endTime=()=>current().a.length+32000;
 const extent=()=>endTime()+second().length;
@@ -133,17 +147,29 @@ function buttons(id,labels,selected,choose){
  box.append(btn)})
 }
 function diagnose(m){
- const ev=m.evaluation;
- const labels={KEEP:'Keep 3',SET_5:'Set 5',ASK:'Ask first',INVALID:'Invalid output'};
+ const isCustom=!!current().draft,ev=m.evaluation;
+ const tools=el('evaluationTools');
+ tools.hidden=!isCustom||!!ev;
+ el('testMix').disabled=checking||!m.audio_sha256||m.length>320000;
+ el('checkStatus').textContent=m.length>320000?'Limit of 20 seconds per mix.':checking?'Evaluating the selected audio…':'';
+ document.querySelector('.results details').hidden=isCustom||!ev;
+ const labels={CHANGE:'Accept change',KEEP:isCustom?'Keep original':'Keep 3',SET_5:'Set 5',ASK:'Ask first',INVALID:'Invalid output'};
  const name=r=>labels[r?.action]||'No result';
  for(const id of ['heard','cards','notice','ref'])el(id).replaceChildren();
  el('status').textContent=ev?'SAARAS V4 · RECORDED':'No recorded result';
  el('heard').hidden=!ev;
- document.querySelector('.results details').hidden=!ev; if(!ev)return;
+ if(!ev)return;
  const speakers=new Set(ev.turns.map(t=>t.speaker));
  if(speakers.size<2||speakers.has('?'))el('notice').textContent='Two voices in the input. Speaker separation is incomplete.';
  if(ev.observed.ownership?.action==='SET_5'&&!ev.turns.some(t=>/(?:[5५]|पाँच|पांच|five)/i.test(t.text))){
    el('notice').textContent+=' Check quantity: the ownership policy picked five without a recognized “five” in the transcript.';
+ }
+ if(isCustom){
+   const scriptOK=ev.reference.ownership.action===m.expected_action;
+   const observedOK=ev.observed.ownership.action===m.expected_action;
+   el('notice').textContent+=' '+(!scriptOK?'Ownership missed the target even on the original script. Review the rule and the target.':
+      !observedOK?'Ownership matched the script but missed on the audio transcript. Compare the two above and below.':
+      'Ownership matched both. Check whether the competing request survived transcription.');
  }
  for(const turn of ev.turns){
    const row=document.createElement('div'),tag=document.createElement('small');
@@ -151,6 +177,7 @@ function diagnose(m){
    row.append(tag,turn.text);el('heard').append(row);
  }
  for(const [key,title] of [['baseline','Baseline'],['context','Handoff rules'],['ownership','Ownership']]){
+   if(!ev.observed[key])continue;
    const r=ev.observed[key],card=document.createElement('div'),titleEl=document.createElement('small');
    const value=document.createElement('b'),detail=document.createElement('em');
    titleEl.textContent='105B / '+title;value.textContent=name(r);
@@ -160,12 +187,25 @@ function diagnose(m){
    }else detail.textContent='No valid decision';
    card.className='card';card.append(titleEl,value,detail);el('cards').append(card);
  }
- el('ref').textContent='On the original script: baseline → '+name(ev.reference.baseline)+' · handoff rules → '+name(ev.reference.context)+' · ownership → '+name(ev.reference.ownership);
+ el('ref').textContent='On the original script: baseline → '+name(ev.reference.baseline)+(isCustom?'':' · handoff rules → '+name(ev.reference.context))+' · ownership → '+name(ev.reference.ownership);
 }
 function show(){
  halt();audition.pause();const s=current(),v=variant(),m=v.meta;
  buttons('scenes',data.scenes.map(x=>x.title),scene,i=>{scene=i;stop=0});
  buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),custom?-1:stop,i=>stop=i);
+ const partner=data.scenes.findIndex(x=>s.draft&&x.draft&&x!==s&&
+   ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k])&&
+   x.a.audio===s.a.audio&&x.draft.voices[1]===s.draft.voices[1]&&x.draft.moods[2]!==s.draft.moods[2]);
+ el('comparison').hidden=partner<0;
+ if(partner>=0){
+   el('switchTake').textContent='Compare · '+data.scenes[partner].draft.moods[2];
+   el('switchTake').onclick=()=>{
+     const at=m.b_start_sample;
+     scene=partner;stop=seek=0;custom=null;
+     if(at!==variant().meta.b_start_sample)place(at);else show();
+     start('play')
+   }
+ }
  diagnose(m);el('origin').textContent=m.source;
  el('heading').textContent=s.draft?s.title:'Three thalis or five?';
  el('intro').textContent=s.draft?'Custom call · '+s.draft.moods.join(' → '):'Same second voice. Three different calls. Listen for who gets to change the order.';
@@ -181,7 +221,12 @@ function show(){
  row.append(tag,words);el('script').append(row)});
  el('wav').href=url(v.audio);
  el('json').removeAttribute('href');
- const exportMeta=()=>{if(variant()===v)el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2))};
+ const exportMeta=()=>{
+   if(variant()!==v)return;
+   const record=records.get(recordKey(s.id,m.b_start_sample));
+   if(s.draft&&record?.sha===m.audio_sha256)m.evaluation=record.evaluation;
+   diagnose(m);
+   el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2))};
  if(!m.audio_sha256)crypto.subtle.digest('SHA-256',bytes(v.audio)).then(buf=>{
    m.audio_sha256=Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('');exportMeta()
  });else exportMeta();
@@ -232,12 +277,12 @@ el('scrub').oninput=e=>{
 for(const k of ['play','soloA','soloB'])el(k).onclick=()=>start(k);
 el('reset').onclick=()=>{stop=seek=0;custom=null;show()};
 window.onresize=()=>{if(current())paint()};
-function addScene({draft:d,a,b,anchor}){
- const existing=data.scenes.findIndex(s=>JSON.stringify(s.draft)===JSON.stringify(d));
+function addScene({draft:d,a,b,anchor,id}){
+ const existing=data.scenes.findIndex(s=>s.id===id);
  if(existing>=0)return existing;
  const meta={case_id:'studio-'+data.scenes.length,source:'Bulbul v4 Pro',script:[d.open,d.context,d.interrupt],
    expected_action:d.target,anchor_sample:anchor,b_onset_sample:0,rate_hz:16000,gain:.45,directions:d};
- const s={draft:d,title:d.title,action:{KEEP:'Keep original',CHANGE:'Accept change',ASK:'Ask first'}[d.target],
+ const s={id,draft:d,title:d.title,action:{KEEP:'Keep original',CHANGE:'Accept change',ASK:'Ask first'}[d.target],
    reason:d.reason,cue:'Context starts',a,b,variants:[{meta}]};
  s.variants=[null,-400,-200,0,200].map(ms=>{
    const v=remix(s,ms===null?a.length+5600:anchor+ms*16);
@@ -278,10 +323,32 @@ async function generate(path,body){
  }catch(e){el('msg').textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
 }
+el('testMix').onclick=async()=>{
+ const v=variant(),m=v.meta,s=current();
+ if(checking||!m.audio_sha256)return;
+ checking=true;diagnose(m);
+ let error='';
+ try{
+   const response=await fetch('/check',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({scene:s.id,at:m.b_start_sample,sha:m.audio_sha256})});
+   const r=await response.json();
+   if(!response.ok)throw new Error(r.error||'Evaluation failed');
+   records.set(recordKey(r.scene,r.at),r)
+ }catch(e){error=e.message}
+ finally{
+   checking=false;
+   if(current()===s&&variant().meta.b_start_sample===m.b_start_sample){
+     show();el('checkStatus').textContent=error
+   }else diagnose(variant().meta)
+ }
+};
 async function studio(){
  el('creator').hidden=false;
  const lib=await (await fetch('/library')).json();
+ for(const r of lib.records)records.set(recordKey(r.scene,r.at),r);
  for(const item of lib.scenes)scene=addScene(item);
+ lib.examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
+ el('examples').onchange=e=>{if(e.target.value!=='')review(lib.examples[Number(e.target.value)])};
  el('prompt').value=lib.example;
  for(const id of ['voiceA','voiceB'])options(el(id),lib.speakers);
  lines.forEach((k,i)=>{

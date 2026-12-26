@@ -11,7 +11,7 @@ from .mixer import read, silence
 
 STORE = LOCAL / 'studio'
 LOCK = threading.Lock()
-LIMIT = {'draft': 12, 'voice': 15}
+LIMIT = {'draft': 12, 'voice': 15, 'checks': 15}
 TAGS = ('happy', 'angry', 'shout', 'whisper', 'confused', 'sad', 'fear', 'neutral')
 SPEAKERS = ('ritu_hi_conversation', 'mohit_hi_conversational', 'simran_hi_latenight',
             'shubh_enhi_companion', 'sarika_hi_conversation', 'ratan_hi_social')
@@ -152,7 +152,11 @@ class Handler(BaseHTTPRequestHandler):
             template = path if path.exists() else ROOT/'web/mixer.html'
             return self.send(template.read_bytes(),mime='text/html; charset=utf-8')
         if self.path=='/library':
-            return self.send(dict(scenes=library(),speakers=SPEAKERS,moods=TAGS,example=EXAMPLE))
+            from .check import records
+            from .experiments import cases
+            scenes = [dict(s,id=key(s['draft'])) for s in library()]
+            return self.send(dict(scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
+                                  examples=list(cases()),records=records()))
         self.send({},404)
 
     def do_POST(self):
@@ -168,7 +172,11 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path=='/draft':
                     result = draft(data['prompt'])
                 elif self.path=='/render':
-                    result = render(data)
+                    item = render(data)
+                    result = dict(item,id=key(item['draft']))
+                elif self.path=='/check':
+                    from .check import check_request
+                    result = check_request(data)
                 else:
                     return self.send({},404)
         except (ValueError,RuntimeError) as e:
