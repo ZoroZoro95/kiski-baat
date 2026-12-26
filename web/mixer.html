@@ -136,6 +136,7 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div id="rail">
 <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#6745dd"/><path d="M7 15v5m5-10v14m5-18v22m5-16v10m5-7v4" stroke="white" stroke-width="2.7" stroke-linecap="round"/></svg>Kiski Baat?<button id="dismiss" aria-label="Close case library">×</button></div>
 <button id="create" hidden>＋ New scenario</button>
+<button id="connectEntry" hidden>Connect your agent</button>
 <div class="row library">Case library <span id="amount"></span></div>
 <nav id="scenes" aria-label="Case library"></nav>
 <div class="foot">AI-generated speech<br>Local playback is free</div>
@@ -608,6 +609,7 @@ async function studio(){
  el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
  el('cost').dataset.remaining=lib.remaining.voice;
  agentRuns.push(...lib.agents);
+ connection.orders=lib.orders;connection.remaining=lib.remaining.checks;
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
  for(const item of lib.scenes)scene=addScene(item);
  lib.examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
@@ -629,7 +631,8 @@ async function studio(){
    review(s.draft||{title:s.title,reason:s.reason,target:m.expected_action==='SET_5'?'CHANGE':m.expected_action,
      open:m.script[0],context:m.script[1],interrupt:m.script[2],voices:lib.speakers.slice(0,2),moods:['happy','confused','shout']})
  };
- display()
+ display();
+ if(location.hash==='#connect'&&current())await connectScreen()
 }
 function display(){
  leaveAnalysis();
@@ -637,6 +640,7 @@ function display(){
  el('mixer').hidden=el('panels').hidden=empty;
  el('modify').hidden=empty||el('create').hidden;
  el('edit').hidden=empty;
+ el('connectEntry').hidden=el('connectButton').hidden=empty||el('create').hidden;
  if(empty){el('creator').showModal();el('heading').textContent='Create your first call';el('intro').textContent=''}
  else show()
 }

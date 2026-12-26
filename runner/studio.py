@@ -171,11 +171,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(data,mime='application/zip')
         if self.path=='/library':
             from .agents import reports
+            from .voice_agent import eligible
             from .check import records
             from .experiments import cases
             from .trios import cases as trios
             scenes = [dict(s,id=key(s['draft'])) for s in library()]
-            return self.send(dict(agents=reports(),scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
+            return self.send(dict(agents=reports(),orders=[sha for sha,_ in eligible()],scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
                                   examples=list(trios())+list(cases()),records=records(),
                                   remaining={k:max(0,v-len(list((STORE/k).glob('*.attempt'))))
                                              for k,v in LIMIT.items()}))
@@ -191,7 +192,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Invalid input size.')
             data = json.loads(self.rfile.read(length))
             with LOCK:
-                if self.path=='/draft':
+                if self.path=='/agent':
+                    from .voice_agent import invoke
+                    result = invoke(field(data['sha'],64))
+                elif self.path=='/draft':
                     result = draft(data['prompt'], data.get('three') is True)
                 elif self.path=='/render':
                     item = render(data)

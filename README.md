@@ -132,7 +132,7 @@ A timing flip compares a tested preset against the clean mix of the same take. A
 
 ### One recording
 
-Under **Test your agent**, select a WAV and run it through your own audio-capable sandbox with external effects disabled. Start each trial with a fresh session. Log the attempted action under a version name. Manual and imported runs stay in the tab. Download **Report JSON** to keep them.
+Under **Manual & batch**, select a WAV and run it through your own audio-capable sandbox with external effects disabled. Start each trial with a fresh session. Log the attempted action under a version name. Manual and imported runs stay in the tab. Download **Report JSON** to keep them.
 
 ### Batch testing
 
@@ -151,3 +151,17 @@ python -m runner.agents --adapter ./my-agent --name staging-v1 --limit 1
 The adapter defaults to one recording, times out after 30 seconds per recording, and stops on the first invalid result. Provider charges may apply. Each run replaces the local report for the same name. Use a distinct name for each version. Refresh the studio and choose the run under **Decision source**.
 
 Running `python -m runner.agents` without an adapter evaluates local rules against previously cached Saaras transcripts, without any network requests. These rules were developed after inspecting the fixtures. This is an in-sample diagnostic, not an independent voice-agent benchmark.
+
+## Connect your agent
+
+Start the studio and visit [Connect your agent](http://127.0.0.1:8767/#connect). The local studio needs evaluated recordings. Choose a recording and listen before running a single test. **View in heatmap** compares the action with the expected decision on that exact WAV. Untested recordings stay unscored.
+
+**Thali desk** is a single-turn demo for the three controlled restaurant cases. On a cache miss it sends the original WAV for fresh Saaras v4 recognition, then passes the unlabeled transcript to Sarvam 105B. Only a local mock cart can change. An allowlisted action selects a fixed Hindi reply, synthesized with macOS Lekha when available. The UI shows recognition and decision timings separately from speech synthesis. A new trial consumes one studio check, shared with custom evaluations. Replays use the private report under .local/agents. The recognition trace may differ from the dashboard's earlier speaker-labeled reference.
+
+**Your HTTPS endpoint** sends a single WAV directly from the browser to a sandbox you control. Supply an agent version, URL and optional short-lived test bearer token. No script, expected action or studio credential is attached. The provider must accept a raw mono 16 kHz PCM16 WAV via POST, permit CORS from http://127.0.0.1:8767 with Content-Type and optional Authorization, and answer within 60 seconds without redirecting. Return JSON such as:
+
+```json
+{"action":"ASK","transcript":"तीन थाली... पाँच कर दो","reply":"तीन रखें या पाँच?"}
+```
+
+The action is required. Transcript and reply are optional. Map the actual first attempted tool operation to KEEP, CHANGE or ASK. HTTP responses are self-reported by the endpoint. Use a fresh session with real actions disabled. Provider fees can apply. The token is cleared after the request. Results live in the tab and the report export preserves scores. Use the CLI adapter for streaming or vendor-specific protocols.

@@ -54,7 +54,7 @@
 </style>
 <div class="wrap" id="analysis" hidden>
 <div class="row"><div><h1>Failure analysis</h1><p>Same calls, different timing. Compare the actions taken on each mix.</p></div>
-<button id="agentHelp">Test your agent</button></div>
+<div class="tools"><button id="connectButton" hidden>Connect your agent</button><button id="agentHelp">Manual &amp; batch</button></div></div>
 <section id="agentPanel" hidden>
 <div class="row"><h2>Test a sandbox agent</h2><button id="closeHelp">Close</button></div>
 <h3>Try one call</h3>
@@ -128,6 +128,7 @@ function reviewOf(sha){
  try{return localStorage.getItem('kb-review-'+sha)||'Unreviewed'}catch{return 'Unreviewed'}
 }
 function leaveAnalysis(){
+ closeConnection();
  loadID++;preview.pause();el('analysis').hidden=true;el('room').hidden=false;
  el('analysisBtn').hidden=!current();el('analysisBtn').textContent='Failure analysis';
  el('wav').hidden=el('json').hidden=false;
@@ -285,6 +286,7 @@ el('review').onchange=e=>{
 };
 el('analysisBtn').onclick=openAnalysis;
 el('agentHelp').onclick=()=>{
+ closeConnection();
  el('agentPanel').hidden=!el('agentPanel').hidden;
  if(selectedMix){el('singleMix').value=selectedMix;selectAudio()}
 };
