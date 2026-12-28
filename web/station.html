@@ -31,7 +31,7 @@
 </dialog>
 <script>
 const stationPlayer=el('stationPlayer');
-let stationCalls;
+let stationCalls,stationName;
 async function openStation(){
  toggleRail(false);if(player)halt();
  document.querySelectorAll('audio').forEach(a=>a.pause());
@@ -40,7 +40,7 @@ async function openStation(){
    try{
      const data=await (await fetch('/station')).json();
      el('stationCase').replaceChildren(...data.calls.map((c,i)=>new Option((i+1)+'  /  '+c.title,i)));
-     stationCalls=data.calls;
+     stationCalls=data.calls;stationName=data.name;
      el('stationTitle').textContent='Station pickup · '+data.name;
    }catch{
      el('stationSummary').textContent='Could not load local recordings. Close and reopen to try again.';
@@ -63,7 +63,14 @@ function showStation(){
    t.script.forEach((words,n)=>{
      const p=document.createElement('p');p.lang='hi';p.textContent=(n?'B · ':'A · ')+words;source.append(p)
    });
-   row.append(score,source);
+   const finding=document.createElement('div');
+   const diagnosis=diagnose({...t,target:t.expected,monitorCart:true,source:'Whisper',control:controlFor(stationName,t)});
+   if(i===1){
+     const other=stationCalls.find(c=>c!==call&&c.target!==call.target&&c.turns[1].action===t.action);
+     if(other)diagnosis.facts.push('Same interruption, same decision as “'+other.title+'”, where the target was '+label(other.target)+'.')
+   }
+   displayFinding(finding,diagnosis);
+   row.append(score,finding,source);
    for(const [at,title,text] of [[t.start,'WHISPER HEARD',t.transcript],[t.answer,t.spoken?'JAYA':'JAYA · NO AUDIO',t.reply]]){
      const button=document.createElement('button'),meta=document.createElement('small'),line=document.createElement('span');
      meta.textContent=at.toFixed(1)+'s  ·  '+title;line.lang='hi';line.textContent=text||'—';

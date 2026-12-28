@@ -1,4 +1,13 @@
 <style>
+.diagnosis{border-left:3px solid #cb603c;background:#fff5ee;border-radius:6px;padding:12px 15px;margin:12px 0;font-size:13px;color:#68371e;overflow-wrap:anywhere}
+.diagnosis[data-kind=match]{background:#edf8f4;color:#175344;border-color:#32846b}
+.diagnosis[data-kind=unknown],.diagnosis[data-kind=missing]{background:#f6f6fa;color:#545365;border-color:#a6a6b4}
+.diagnosis strong{display:block;font-size:14px;margin-bottom:4px}
+.diagnosis div+div{margin-top:4px}
+.diagnosis .next{font-weight:600;margin-top:6px}
+#issueList{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+#issueList button{background:#f5f2ff;border-color:#dfd8fa;color:#543995}
+#issueList button:hover{border-color:#7c62d3}
 #analysisBtn,#agentHelp,#jump,#logAction{background:var(--violet);color:white;border:0}
 #analysis{padding-top:24px}
 .analysing header #group,.analysing header #crumb,.analysing header .slash{display:none}
@@ -80,6 +89,9 @@
 </div>
 <p id="sourceNote"></p>
 <div id="summary"></div>
+<section><h2>Automatic diagnosis</h2>
+<p id="issueNote"></p><div id="issueList"></div>
+<p>Each button cycles through flagged runs. Cue checks use Hindi and English keywords. These are leads for review, not proven causes.</p></section>
 <section>
 <div class="row"><h2>Interruption timing</h2><div id="legend" class="tools"><span class="pass">✓ Match</span><span class="fail">× Miss</span><small>— No run</small></div></div>
 <p>Select a cell to inspect the recording. Times are relative to each case’s cue.</p>
@@ -88,7 +100,7 @@
 <section id="drill" hidden>
 <div class="row"><div><h2 id="detailTitle"></h2><p id="decision"></p></div><button id="jump">Open in mixer ↗</button></div>
 <audio id="preview" controls></audio>
-<div id="explain"></div>
+<div id="finding" aria-live="polite"></div><div id="explain"></div>
 <div id="localDetail" hidden><h3>Selected agent · heard → replied</h3><p id="localText" lang="hi"></p></div>
 <div class="detailsGrid"><div><h3>Original script</h3><span id="scriptView"></span></div><div><h3>Saaras reference transcript</h3><span id="turnView"></span></div></div>
 <div class="row"><p id="labels"></p><label>Was the cue audible? <select id="review"><option>Unreviewed</option><option>Clear</option><option>Obscured</option></select></label></div>
@@ -195,10 +207,57 @@ function compare(rows){
  const regressions=paired.filter(x=>x.base===x.target&&x.action!==x.target).length;
  return {paired:paired.length,fixes,regressions}
 }
+let scriptControls;
+function controlFor(name,t){
+ const c=scriptControls?.checks?.[t?.sha];
+ return name===scriptControls?.name&&c&&c.recorded===t.recorded?c:undefined
+}
+function diagnosisFor(row,run,clean){
+ const t=run?.results.find(x=>x.sha===row.sha);
+ const saaras=!run||run.mode==='Cached Saaras · local rules';
+ const m=row.v.meta;
+ return diagnose({target:row.target,action:row.action,script:m.script.filter((_,i)=>!m.c_muted||i!==1),
+   transcript:saaras?row.ev.turns.map(t=>t.text).join(' '):t?.transcript,
+   source:saaras?'Saaras':'Agent',labelGap:saaras&&speakerGap(row),
+   cart:t?.cart,monitorCart:m.initial_cart===3,control:controlFor(run?.name,t),
+   reference:run?undefined:normalize(row.ev.reference[el('policy').value]?.action),
+   clean:row.pos>0?clean?.action:undefined,obscured:reviewOf(row.sha)==='Obscured'})
+}
+function displayFinding(parent,d){
+ const box=createNode('div','');box.className='diagnosis';box.dataset.kind=d.kind;
+ box.append(createNode('strong',d.title));
+ for(const text of d.facts)box.append(createNode('div',text));
+ if(d.next){const next=createNode('div',d.next);next.className='next';box.append(next)}
+ parent.replaceChildren(box)
+}
+function groupIssues(rows){
+ const groups=new Map(),list=el('issueList');list.replaceChildren();
+ let total=0,flagged=0;
+ for(const row of rows){
+   const d=row.diagnosis;
+   if(d.kind==='missing')continue;
+   total++;
+   if(d.kind==='match')continue;
+   flagged++;
+   if(!groups.has(d.title))groups.set(d.title,[]);
+   groups.get(d.title).push(row)
+ }
+ el('issueNote').textContent=total?flagged+' flagged across '+total+' completed runs · One primary finding per run.':'No completed runs here.';
+ for(const [title,group] of [...groups].sort((a,b)=>b[1].length-a[1].length)){
+   const button=createNode('button',title+' · '+group.length);
+   button.onclick=()=>{
+     const next=(group.findIndex(r=>r.sha===selectedMix)+1)%group.length;
+     showDetails(group[next],true)
+   };
+   list.append(button)
+ }
+}
 function renderAnalysis(){
  const run=sourceRun(),domain=el('setting').value,review=el('reviewFilter').value;
  const rows=fixtures.filter(x=>(!domain||x.group===domain)&&(!review||reviewOf(x.sha)===review))
    .map(x=>({...x,action:resultOf(x),base:normalize(x.ev.observed.baseline?.action)}));
+ for(const r of rows)r.diagnosis=diagnosisFor(r,run,rows.find(x=>x.index===r.index&&x.pos===0));
+ groupIssues(rows);
  visibleRows=rows;
  const scored=rows.filter(x=>valid(x.action)),matched=scored.filter(x=>x.action===x.target);
  const {paired,fixes,regressions}=compare(rows);
@@ -262,10 +321,10 @@ function showDetails(row,scroll){
  const {ev,v}=row,m=v.meta,ref=normalize(ev.reference[el('policy').value]?.action);
  el('detailTitle').textContent=row.title+' · '+row.timing;
  el('decision').textContent='Target '+label(row.target)+'  /  Observed '+label(row.action)+'  /  Baseline '+label(row.base);
+ displayFinding(el('finding'),row.diagnosis);
  preview.src=url(v.audio);
- const clean=visibleRows.find(x=>x.index===row.index&&x.pos===0);
- el('explain').textContent=(row.pos!==0&&valid(clean?.action)?'Clean decision: '+label(clean.action)+'. ':'')+
-   (sourceRun()?'This agent has no written-script control.':!valid(ref)?'No valid script control.':
+ el('explain').textContent=
+   (sourceRun()?'':!valid(ref)?'No valid script control.':
    'Written script: '+label(ref)+'. '+(ref!==row.target?'The policy missed the original script target.':
     valid(row.action)&&row.action!==ref?'Decision changed on the transcript. Compare wording and labels.':''));
  const actual=sourceRun()?.results.find(r=>r.sha===row.sha);
@@ -273,7 +332,7 @@ function showDetails(row,scroll){
  el('localText').textContent=actual?.transcript+' → '+(actual?.reply||'—');
  el('scriptView').textContent=m.script.map((line,i)=>(m.script_speakers||'AAB')[i]+'  '+line+(m.c_muted&&i===1?' (muted)':'')).join('\n');
  el('turnView').textContent=ev.turns.map(t=>t.speaker+'  '+t.text).join('\n');
- el('labels').textContent=(speakerGap(row)?'Incomplete speaker separation. ':'')+'Labels follow first appearance.';
+ el('labels').textContent=(speakerGap(row)?'Saaras reference has incomplete speaker separation. ':'')+'Labels follow first appearance.';
  el('review').value=reviewOf(row.sha);
  el('jump').onclick=()=>{
    scene=row.index;resetThird();stop=Math.max(0,row.pos);custom=row.pos<0?v:null;seek=0;
@@ -302,12 +361,13 @@ el('importFile').onchange=async e=>{
    if(file.size>1000000)throw Error('Limit 1 MB.');
    const {name,results}=JSON.parse(await file.text()),seen=new Set();
    if(typeof name!=='string'||!name.trim()||name.length>80||!Array.isArray(results)||!results.length)throw Error('Provide a name and at least one result.');
-   const clean=results.map(({sha,action})=>{
+   const clean=results.map(item=>{
+     const {sha,action}=item;
      if(!fixtures.some(x=>x.sha===sha)||seen.has(sha))throw Error('Unknown or duplicate WAV hash.');
      seen.add(sha);
      if(action===null)return null;
      if(!valid(action)&&action!=='INVALID')throw Error('Use KEEP, CHANGE, ASK or INVALID.');
-     return {sha,action}
+     return {sha,action,...traceFields(item)}
    }).filter(Boolean);
    if(!clean.length)throw Error('No completed tests.');
    agentRuns.push({name,mode:'Imported results',results:clean});agentOptions();
@@ -318,7 +378,7 @@ el('importFile').onchange=async e=>{
 el('saveReport').onclick=()=>{
  const report={name:el('policy').selectedOptions[0].textContent,mode:sourceRun()?.mode||'Recorded 105B',
    comparison:compare(visibleRows),results:visibleRows.map(r=>({sha:r.sha,title:r.title,timing:r.timing,target:r.target,
-   action:r.action||null,baseline:r.base,review:reviewOf(r.sha),speaker_gap:speakerGap(r)}))};
+   action:r.action||null,baseline:r.base,review:reviewOf(r.sha),speaker_gap:speakerGap(r),diagnosis:r.diagnosis}))};
  const a=document.createElement('a');a.download='kiski-baat-analysis.json';
  a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(report,null,2));a.click()
 };

@@ -191,3 +191,19 @@ python3 -m runner.studio
 Open [Connect your agent](http://127.0.0.1:8767/#connect) and select Jaya for the short recordings. Each mix gets a new session and the agent receives only PCM audio. The failure analysis view joins actions to fixtures by audio hash. The recorded Saaras transcript is a comparison reference.
 
 With the six additional clips present, [Long calls](http://127.0.0.1:8767/#station) replays three conversations. The agent retains its history within each call. The second caller uses exactly the same recording in all three. The third call adds a scripted clarification even if the agent already committed. Caller lines are fixed and agent replies are generated. Playback uses edited gaps. Processing times include local speech synthesis. The v2 adapter restricts the first output token to 3, 5 or 0 (ask) and forces a delimiter. The model chooses among these commands and generates the spoken words freely. Scores use simulated cart operations, so listen for disagreements between the spoken reply and the cart. No live orders are placed.
+
+## Automatic diagnosis
+
+Open [Failure analysis](http://127.0.0.1:8767/#diagnosis) to cycle through flagged mixes. Each finding includes the available evidence and a suggested check. Export the report JSON to keep the findings. In Long calls, compare the same interruption across different conversations. The agent trace in Connect your agent shows the finding for one recording.
+
+Diagnosis runs in the browser with no paid requests. It uses the selected agent's transcript when supplied. The Saaras transcript serves as input only for the Sarvam policies and the cached rules agent. An external endpoint or JSON import can include a transcript, reply and optional cart alongside the action. For the original restaurant fixtures, report the simulated cart state in this format.
+
+```json
+{"action":"ASK","cart":{"before":3,"after":3,"pending":true}}
+```
+
+Cart disagreement takes priority over a matching decision. A missing keyword can indicate overlap, paraphrasing or a transcription error. Listener review can flag obscured cues. Treat speaker attribution as a hypothesis. Without supporting evidence the dashboard leaves the cause unresolved. Export includes the diagnosis and omits raw transcripts and replies.
+
+After running Jaya, optionally run `.local/jaya-env/bin/python -m runner.controls` locally and reload the studio. The command compares plain scripts with identical scripts prefixed by A and B, preserving the preceding turn for station calls. Each short script is shared across its five timings. Only matching agent versions, audio hashes and recording timestamps receive controls. A change on the written script demonstrates sensitivity to labels and cannot establish why the audio run failed.
+
+Run `node --test tests/diagnosis.test.js` and `python3 -m unittest discover -s tests -q` to verify the rules and replay harness.

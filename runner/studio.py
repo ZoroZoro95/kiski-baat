@@ -180,7 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             from .trios import cases as trios
             scenes = [dict(s,id=key(s['draft'])) for s in library()]
             from .jaya import STORIES
-            return self.send(dict(station=STORIES.exists(),agents=reports(),orders=[sha for sha,_ in eligible()],scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
+            from .controls import read as controls
+            return self.send(dict(station=STORIES.exists(),controls=controls(),agents=reports(),orders=[sha for sha,_ in eligible()],scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
                                   examples=list(trios())+list(cases()),records=records(),
                                   remaining={k:max(0,v-len(list((STORE/k).glob('*.attempt'))))
                                              for k,v in LIMIT.items()}))

@@ -33,7 +33,7 @@
 <label>Test URL<input type="url" id="endpoint" placeholder="https://sandbox.example.com/voice" autocomplete="off"></label>
 <label>Optional bearer token<input id="bearer" type="password" autocomplete="off" placeholder="Sent directly to the test URL"></label>
 <details class="contract"><summary>Endpoint requirements</summary>
-<p>Accept POST with raw audio/wav, 16 kHz mono PCM16. Allow browser CORS from http://127.0.0.1:8767 for POST and the Content-Type and optional Authorization headers. Return JSON with an action of KEEP, CHANGE or ASK, plus optional transcript and reply strings.</p>
+<p>Accept POST with raw audio/wav, 16 kHz mono PCM16. Allow browser CORS from http://127.0.0.1:8767 for POST and the Content-Type and optional Authorization headers. Return JSON with an action of KEEP, CHANGE or ASK, plus optional transcript and reply strings. For three-thali tests you can also report a cart with before, after and pending fields.</p>
 <code>{"action":"ASK","reply":"तीन या पाँच?"}</code>
 <p>No script, expected answer or Sarvam key is sent. Use a temporary test token. The URL must use HTTPS without credentials, query parameters or redirects. For other protocols, use the CLI adapter.</p></details>
 </div>
@@ -49,7 +49,7 @@
 <p id="traceOrigin"></p>
 <div id="traceData" hidden>
 <div id="cartChange"></div>
-<p id="targetComparison"></p>
+<p id="targetComparison"></p><div id="traceFinding"></div>
 <h3>Agent transcript</h3><div id="agentHeard" class="said"></div>
 <h3>Agent reply</h3><div id="agentSaid" class="said"></div>
 <audio controls id="answerAudio" aria-label="Recorded agent reply"></audio>
@@ -85,8 +85,10 @@ function trace(run,result,origin){
  const speech=el('answerAudio');speech.pause();speech.removeAttribute('src');speech.hidden=true;
  if(!result)return;
  const row=chosen(),match=result.action===row.target;
- badge.textContent=!valid(result.action)?'Invalid':match?'Matches target':'Missed target';
+ badge.textContent=!valid(result.action)?'Invalid':match?'Decision matches':'Missed target';
  badge.className=match?'pass':'fail';
+ const clean=fixtures.find(x=>x.index===row.index&&x.pos===0);
+ displayFinding(el('traceFinding'),diagnosisFor({...row,action:result.action},run,run.results.find(t=>t.sha===clean?.sha)));
  const cart=result.cart;
  el('cartChange').textContent=cart?'Mock cart · '+cart.before+' → '+cart.after+' thalis'+(cart.pending?' · pending':''):'Decision · '+label(result.action);
  el('targetComparison').textContent='Expected '+label(row.target)+' · Agent chose '+label(result.action);
@@ -146,7 +148,7 @@ async function sendWav(row){
  const output=await response.json();
  const result={sha:row.sha,action:valid(output?.action)?output.action:'INVALID',recorded:new Date().toISOString(),
    elapsed_ms:Math.round(performance.now()-start)};
- for(const key of ['transcript','reply'])if(typeof output?.[key]==='string')result[key]=output[key].slice(0,1500);
+ Object.assign(result,traceFields(output));
  if(!run){run={name,mode:'HTTPS sandbox',endpoint:endpoint.href,results:[]};agentRuns.push(run)}
  run.results.push(result);
  return run

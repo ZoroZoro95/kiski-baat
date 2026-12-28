@@ -610,6 +610,7 @@ async function studio(){
  el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
  el('cost').dataset.remaining=lib.remaining.voice;
  agentRuns.push(...lib.agents);
+ scriptControls=lib.controls;
  el('stationButton').hidden=!lib.station;
  connection.orders=lib.orders;connection.remaining=lib.remaining.checks;
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
@@ -634,6 +635,11 @@ async function studio(){
      open:m.script[0],context:m.script[1],interrupt:m.script[2],voices:lib.speakers.slice(0,2),moods:['happy','confused','shout']})
  };
  display();
+ if(location.hash==='#diagnosis'&&current()){
+   await openAnalysis();
+   const i=agentRuns.findIndex(r=>r.name==='Jaya · station desk v2');
+   if(i>=0){el('policy').value='run'+i;renderAnalysis()}
+ }
  if(location.hash==='#station'&&lib.station)await openStation();
  if(location.hash==='#connect'&&current())await connectScreen()
 }
