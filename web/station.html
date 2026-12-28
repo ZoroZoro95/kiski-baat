@@ -23,6 +23,7 @@
 <div class="deck">
 <div class="row"><h2 id="stationTitle">Station pickup · Jaya</h2><button id="closeStation">Close</button></div>
 <select id="stationCase" aria-label="Station pickup conversation"></select>
+<div id="stationVersions" class="tools" hidden><button id="oldCall">Before · v2</button><button id="newCall">After · v3</button><b id="callDelta"></b></div>
 <small id="stationSummary"></small>
 <audio id="stationPlayer" controls aria-label="Full recorded conversation"></audio>
 <small>Bulbul Pro callers · Whisper Hindi · Qwen 3B · Lekha replies. Pauses shortened for replay.</small>
@@ -31,7 +32,16 @@
 </dialog>
 <script>
 const stationPlayer=el('stationPlayer');
-let stationCalls,stationName;
+let stationCalls,stationName,baseCalls,nextCalls,revisedAvailable;
+function selectCallVersion(data){
+ stationPlayer.pause();
+ stationCalls=data.calls;stationName=data.name;
+ el('stationTitle').textContent='Station pickup · '+data.name;
+ el('oldCall').disabled=data===baseCalls;el('newCall').disabled=data===nextCalls;
+ showStation()
+}
+el('oldCall').onclick=()=>selectCallVersion(baseCalls);
+el('newCall').onclick=()=>selectCallVersion(nextCalls);
 async function openStation(){
  toggleRail(false);if(player)halt();
  document.querySelectorAll('audio').forEach(a=>a.pause());
@@ -40,7 +50,15 @@ async function openStation(){
    try{
      const data=await (await fetch('/station')).json();
      el('stationCase').replaceChildren(...data.calls.map((c,i)=>new Option((i+1)+'  /  '+c.title,i)));
-     stationCalls=data.calls;stationName=data.name;
+     baseCalls=data;stationCalls=data.calls;stationName=data.name;
+     if(revisedAvailable){
+       const newer=await (await fetch('/station-v3')).json();
+       if(newer.calls&&sameCalls(data.calls,newer.calls)){
+         nextCalls=newer;
+         el('stationVersions').hidden=false;
+         el('oldCall').disabled=true
+       }
+     }
      el('stationTitle').textContent='Station pickup · '+data.name;
    }catch{
      el('stationSummary').textContent='Could not load local recordings. Close and reopen to try again.';
@@ -51,6 +69,10 @@ async function openStation(){
 }
 function showStation(){
  const call=stationCalls[Number(el('stationCase').value)],log=el('stationLog');
+ if(nextCalls){
+   const i=Number(el('stationCase').value);
+   el('callDelta').textContent='Turn 2 · '+label(baseCalls.calls[i].turns[1].action)+' → '+label(nextCalls.calls[i].turns[1].action)
+ }
  const hits=stationCalls.filter(c=>c.turns[1].action===c.target).length;
  log.replaceChildren();stationPlayer.src=url(call.audio);
  el('stationSummary').textContent='Same request for five · '+hits+'/'+stationCalls.length+' correct on turn 2 · '+Math.round(call.duration)+'s · Select any line to listen.';
@@ -65,6 +87,7 @@ function showStation(){
    });
    const finding=document.createElement('div');
    const diagnosis=diagnose({...t,target:t.expected,monitorCart:true,source:'Whisper',control:controlFor(stationName,t)});
+   if(t.reason)diagnosis.facts.push(t.reason+' · Model '+label(t.proposed)+' → '+label(t.action)+(t.template?' · Standard reply':''));
    if(i===1){
      const other=stationCalls.find(c=>c!==call&&c.target!==call.target&&c.turns[1].action===t.action);
      if(other)diagnosis.facts.push('Same interruption, same decision as “'+other.title+'”, where the target was '+label(other.target)+'.')

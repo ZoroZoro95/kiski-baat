@@ -27,7 +27,7 @@
 <p>One recording per run. Only use test environments with real actions disabled.</p>
 <div class="connectionGrid">
 <fieldset id="connectionInputs">
-<label>Agent<select id="destination"><option value="demo">Thali desk · Sarvam sandbox</option><option value="jaya">Jaya · local recordings</option><option value="external">Your HTTPS endpoint</option></select></label>
+<label>Agent<select id="destination"><option value="demo">Thali desk · Sarvam sandbox</option><option value="jaya">Jaya v2 · original</option><option value="jaya3">Jaya v3 · order guard</option><option value="external">Your HTTPS endpoint</option></select></label>
 <div id="ownEndpoint" hidden>
 <label>Version name<input id="endpointName" maxlength="70" placeholder="Delivery agent v1"></label>
 <label>Test URL<input type="url" id="endpoint" placeholder="https://sandbox.example.com/voice" autocomplete="off"></label>
@@ -66,8 +66,8 @@ const connection={orders:[],remaining:0,busy:false,run:null};
 const demoRun=()=>agentRuns.find(r=>r.mode==='Fresh WAV · Saaras v4 + Sarvam 105B'&&r.name==='Thali desk · v1');
 const own=()=>el('destination').value==='external';
 const chosen=()=>fixtures.find(x=>x.sha===el('testAudio').value);
-const jayaSelected=()=>el('destination').value==='jaya';
-const localRun=()=>jayaSelected()?agentRuns.find(r=>r.name==='Jaya · station desk v2'):demoRun();
+const jayaSelected=()=>['jaya','jaya3'].includes(el('destination').value);
+const localRun=()=>jayaSelected()?agentRuns.find(r=>r.name===(el('destination').value==='jaya3'?v3Name:v2Name)):demoRun();
 const cachedTurn=()=>localRun()?.results.find(x=>x.sha===chosen()?.sha);
 function silenceConnection(){
  for(const id of ['sample','answerAudio'])el(id).pause()
@@ -123,6 +123,7 @@ function populateConnection(){
  prepareTurn()
 }
 async function connectScreen(){
+ closePairs();
  if(el('analysis').hidden)await openAnalysis();
  if(el('analysis').hidden)return;
  preview.pause();el('agentPanel').hidden=true;el('connect').hidden=false;

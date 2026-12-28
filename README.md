@@ -207,3 +207,13 @@ Cart disagreement takes priority over a matching decision. A missing keyword can
 After running Jaya, optionally run `.local/jaya-env/bin/python -m runner.controls` locally and reload the studio. The command compares plain scripts with identical scripts prefixed by A and B, preserving the preceding turn for station calls. Each short script is shared across its five timings. Only matching agent versions, audio hashes and recording timestamps receive controls. A change on the written script demonstrates sensitivity to labels and cannot establish why the audio run failed.
 
 Run `node --test tests/diagnosis.test.js` and `python3 -m unittest discover -s tests -q` to verify the rules and replay harness.
+
+## Compare agent versions on identical audio
+
+With a completed Jaya v2 run, run `.local/jaya-env/bin/python -m runner.guarded` on the same Mac. The v3 command checks every short WAV against the v2 SHA-256 set, starts a new session per mix, and checks the caller audio for each station turn. A mismatch stops the run. The original recordings and v2 reports remain separate. No paid API is involved.
+
+Open [Before & after](http://127.0.0.1:8767/#versions) to compare two recorded versions. The studio pairs unique hashes within the selected setting and listener review filters. Each decision is compared with the scripted target. Invalid outcomes count as misses. Missing or duplicate results are excluded. Filter to a fix, regression or remaining miss, then play the shared input and both replies. Paired JSON exports all matched inputs in the current setting and review selection. The [station view](http://127.0.0.1:8767/#station) switches between full conversations only when all caller turns and targets match in order.
+
+V3 keeps Whisper Hindi and Qwen unchanged. A restaurant-specific rule layer checks ownership, handoffs and uncertainty before committing a mock cart action. For selected unclear requests, Whisper gets a second pass over the final 1.7 seconds with a Hindi restaurant glossary. The guard receives transcripts and current cart quantity. It has no access to scripts, scenario IDs, timing settings or target actions. Overrides and clarification questions use standard Hindi replies. The trace preserves Qwen's proposed action, the final decision and any second transcript.
+
+This is a development-set regression test. The rules were tuned on these calls. A match measures cart decisions only and cannot establish speaker identity or speech quality. Use unseen calls to estimate generalization. Run the test suites with `node --test tests/*.test.js` and `python3 -m unittest discover -s tests -q`.

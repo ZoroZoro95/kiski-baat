@@ -45,7 +45,7 @@ def dispatch(output, before):
                 cart=dict(before=before, after=after, pending=op=='ASK'))
 
 
-def load_agent():
+def load_agent(guard=None):
     os.environ['HF_HUB_OFFLINE'] = '1'
     sys.path.insert(0, str(LOCAL/'upstream'))
     import mlx.core as mx
@@ -103,11 +103,20 @@ def load_agent():
             with wave.open(io.BytesIO(wav)) as src:
                 samples = np.frombuffer(src.readframes(src.getnframes()), '<i2')
             heard = self.transcribe(samples.astype(np.float32)/32768)
+            tail = ''
+            if guard and guard.needs_tail(heard):
+                tail = mlx_whisper.transcribe(samples[-int(RATE*1.7):].astype(np.float32)/32768,
+                        path_or_hf_repo=agent.WHISPER_REPO, language='hi', temperature=0,
+                        initial_prompt=guard.GLOSSARY)['text'].strip()
             self.chunks = []
             if heard:
                 self.respond(heard)
             output = ' '.join(self.chunks)
             result = dispatch(output, self.count)
+            if guard:
+                result = guard.apply(result, heard, tail, self.count)
+                if heard and result['template'] and self.history[-1]['role']=='assistant':
+                    self.history[-1]['content'] = result['command']+'|'+result['reply']
             self.count = result['cart']['after']
             safe = re.sub(r'[^\w\s\u0900-\u097f,.!?]', ' ', result['reply']).strip()
             voice = voice_agent.speak(safe) if safe else None
@@ -117,15 +126,18 @@ def load_agent():
     return Desk
 
 
-def replay_calls(factory):
+def replay_calls(factory, name=NAME, path=None, baseline=None):
     calls = []
-    for case, (title, target) in long_calls.CASES.items():
+    for ci, (case, (title, target)) in enumerate(long_calls.CASES.items()):
         desk = factory()
         track = silence(0)
         rows = []
         scripts = [('opening',), (case, 'interruption'), ('correction',)]
         for index, (samples, expected) in enumerate(long_calls.turns(case)):
-            result = desk.listen(encode(samples))
+            wav = encode(samples)
+            if baseline and ev.digest(wav) != baseline['calls'][ci]['turns'][index]['sha']:
+                raise ValueError('Station input changed')
+            result = desk.listen(wav)
             start = len(track)/RATE
             track.extend(samples + silence(350))
             answer = len(track)/RATE
@@ -139,7 +151,9 @@ def replay_calls(factory):
             track.extend(silence(480))
         calls.append(dict(title=title, target=target, turns=rows, duration=len(track)/RATE,
                           audio=base64.b64encode(encode(track)).decode()))
-    ev.save(STORIES, dict(name=NAME, mode=MODE, calls=calls))
+    if baseline and len(calls) != len(baseline['calls']):
+        raise ValueError('Station suite changed')
+    ev.save(path or STORIES, dict(name=name, mode=MODE, calls=calls))
 
 
 def main():

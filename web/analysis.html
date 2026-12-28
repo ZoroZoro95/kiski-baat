@@ -141,6 +141,7 @@ function reviewOf(sha){
  try{return localStorage.getItem('kb-review-'+sha)||'Unreviewed'}catch{return 'Unreviewed'}
 }
 function leaveAnalysis(){
+ closePairs();
  closeConnection();
  loadID++;preview.pause();el('analysis').hidden=true;el('room').hidden=false;
  el('analysisBtn').hidden=!current();el('analysisBtn').textContent='Failure analysis';
@@ -149,6 +150,7 @@ function leaveAnalysis(){
  if(current())paint()
 }
 function agentOptions(){
+ el('versionsEntry').hidden=agentRuns.length<2;
  agentRuns.forEach((r,i)=>{
    if(!el('policy').querySelector('[value="run'+i+'"]'))el('policy').add(new Option(r.name,'run'+i));
  })
@@ -216,12 +218,15 @@ function diagnosisFor(row,run,clean){
  const t=run?.results.find(x=>x.sha===row.sha);
  const saaras=!run||run.mode==='Cached Saaras · local rules';
  const m=row.v.meta;
- return diagnose({target:row.target,action:row.action,script:m.script.filter((_,i)=>!m.c_muted||i!==1),
+ const result=diagnose({target:row.target,action:row.action,script:m.script.filter((_,i)=>!m.c_muted||i!==1),
    transcript:saaras?row.ev.turns.map(t=>t.text).join(' '):t?.transcript,
    source:saaras?'Saaras':'Agent',labelGap:saaras&&speakerGap(row),
    cart:t?.cart,monitorCart:m.initial_cart===3,control:controlFor(run?.name,t),
    reference:run?undefined:normalize(row.ev.reference[el('policy').value]?.action),
-   clean:row.pos>0?clean?.action:undefined,obscured:reviewOf(row.sha)==='Obscured'})
+   clean:row.pos>0?clean?.action:undefined,obscured:reviewOf(row.sha)==='Obscured'});
+ if(t?.tail)result.facts.push('Second listen · '+t.tail);
+ if(t?.reason)result.facts.push('Order check · '+t.reason+' · Model '+label(t.proposed)+' → '+label(t.action));
+ return result
 }
 function displayFinding(parent,d){
  const box=createNode('div','');box.className='diagnosis';box.dataset.kind=d.kind;
@@ -259,6 +264,7 @@ function renderAnalysis(){
  for(const r of rows)r.diagnosis=diagnosisFor(r,run,rows.find(x=>x.index===r.index&&x.pos===0));
  groupIssues(rows);
  visibleRows=rows;
+ if(!el('versions').hidden)renderPairs();
  const scored=rows.filter(x=>valid(x.action)),matched=scored.filter(x=>x.action===x.target);
  const {paired,fixes,regressions}=compare(rows);
  const baseline=el('policy').value==='baseline';

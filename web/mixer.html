@@ -137,6 +137,7 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#6745dd"/><path d="M7 15v5m5-10v14m5-18v22m5-16v10m5-7v4" stroke="white" stroke-width="2.7" stroke-linecap="round"/></svg>Kiski Baat?<button id="dismiss" aria-label="Close case library">×</button></div>
 <button id="create" hidden>＋ New scenario</button>
 <button id="connectEntry" hidden>Connect your agent</button>
+<button id="versionsEntry" hidden>Before &amp; after</button>
 <button id="stationButton" hidden>Long calls · Jaya</button>
 <div class="row library">Case library <span id="amount"></span></div>
 <nav id="scenes" aria-label="Case library"></nav>
@@ -610,7 +611,9 @@ async function studio(){
  el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
  el('cost').dataset.remaining=lib.remaining.voice;
  agentRuns.push(...lib.agents);
+ agentOptions();
  scriptControls=lib.controls;
+ revisedAvailable=lib.revised;
  el('stationButton').hidden=!lib.station;
  connection.orders=lib.orders;connection.remaining=lib.remaining.checks;
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
@@ -635,6 +638,7 @@ async function studio(){
      open:m.script[0],context:m.script[1],interrupt:m.script[2],voices:lib.speakers.slice(0,2),moods:['happy','confused','shout']})
  };
  display();
+ if(location.hash==='#versions'&&current())await openPairs();
  if(location.hash==='#diagnosis'&&current()){
    await openAnalysis();
    const i=agentRuns.findIndex(r=>r.name==='Jaya · station desk v2');

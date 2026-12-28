@@ -1,0 +1,119 @@
+<style>
+#versionsEntry{margin:0 19px 12px;color:#5136ae;background:#f1eeff;border:none}
+#versions{background:#fff;border-radius:16px;border:1px solid var(--border)}
+#versions select{width:100%;margin-top:5px;font-weight:600}
+#versions .twocol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+#versions .twocol>div{padding:13px;border-radius:12px;background:#f6f6fb;overflow-wrap:anywhere}
+#versions .twocol>div:last-child{background:#f1efff}
+#versions audio{width:100%;height:36px;margin-top:8px}
+#versionStats{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+#versionStats strong{font-size:22px;letter-spacing:-.7px;margin-right:8px}
+#versionStats button[aria-pressed=true]{box-shadow:0 0 0 2px var(--violet)}
+#versions h3{margin:10px 0 2px}
+#versions .result{display:block;font-size:17px;margin:2px 0 8px}
+#versions .speech{font-size:16px;margin:7px 0}
+@media(max-width:640px){#versions .twocol{grid-template-columns:1fr}}
+</style>
+<section id="versions" hidden>
+<div class="row"><h2>Before &amp; after</h2><div class="tools"><button id="pairExport">↓ Paired JSON</button><button id="pairClose">Close</button></div></div>
+<div class="twocol"><label>Before<select id="agentBefore"></select></label><label>After<select id="agentAfter"></select></label></div>
+<div id="versionStats"></div>
+<p id="pairInfo"></p>
+<div id="pairBody">
+<select aria-label="Compared recording" id="pairSelect"></select>
+<audio id="pairInput" controls aria-label="Shared caller recording"></audio>
+<div class="twocol" id="pairCards"></div>
+<p id="pairHash"></p>
+</div>
+</section>
+<script>
+el('sourceNote').before(el('versions'));
+let pairedView;
+function quietPairs(){
+ el('versions').querySelectorAll('audio').forEach(a=>a.pause())
+}
+function closePairs(){quietPairs();el('versions').hidden=true}
+function showPair(){
+ quietPairs();
+ const pair=pairedView.pairs[Number(el('pairSelect').value)];
+ if(!pair)return;
+ const {row,a,b}=pair;
+ el('pairInput').src=url(row.v.audio);
+ el('pairHash').textContent='Identical WAV · SHA-256 '+row.sha.slice(0,16)+'…';
+ const cards=el('pairCards');cards.replaceChildren();
+ for(const [side,t] of [['Before',a],['After',b]]){
+   const card=document.createElement('div'),match=t.action===row.target;
+   const title=createNode('strong',side+' · '+label(t.action)+(match?' ✓':' ×'));
+   title.className='result';title.style.color=match?'#10745a':'#a03c23';
+   card.append(title);
+   if(t.cart)card.append(createNode('small','Cart '+t.cart.before+' → '+t.cart.after+(t.cart.pending?' pending':' confirmed')));
+   if(t.transcript){card.append(createNode('h3','Heard'),createNode('div',t.transcript))}
+   if(t.tail)card.append(createNode('p','Second listen · '+t.tail));
+   if(t.reason)card.append(createNode('h3','Order check'),createNode('div',t.reason),createNode('small','Model '+label(t.proposed)+' → final '+label(t.action)));
+   if(t.reply){
+     card.append(createNode('h3',t.template?'Standard reply':'Reply'));
+     const line=createNode('div',t.reply);line.className='speech';line.lang='hi';card.append(line)
+   }
+   if(t.voice){
+     const audio=document.createElement('audio');audio.controls=true;audio.src=url(t.voice);
+     audio.setAttribute('aria-label',side+' spoken reply');card.append(audio)
+   }
+   cards.append(card)
+ }
+}
+function renderPairs(filter=''){
+ quietPairs();
+ const a=agentRuns[Number(el('agentBefore').value)],b=agentRuns[Number(el('agentAfter').value)];
+ const stats=el('versionStats'),body=el('pairBody'),info=el('pairInfo');
+ stats.replaceChildren();body.hidden=true;el('pairExport').disabled=true;
+ if(!a||!b||a===b){info.textContent='Choose two different recorded versions.';return}
+ const {pairs,stats:s}=pairRuns(visibleRows,a,b),n=pairs.length;
+ if(!n){info.textContent='No shared WAVs for this selection. Try another version or setting.';return}
+ pairedView={pairs,stats:s,before:a.name,after:b.name};
+ el('pairExport').disabled=false;body.hidden=false;
+ info.textContent=n+' identical inputs · Decision matches only. Invalid responses count as misses. Unpaired runs are excluded.'+
+   ([a,b].some(run=>run.name===v3Name)?' Jaya v3 was tuned on this suite.':'');
+ stats.append(createNode('strong',s.before+'/'+n+' → '+s.after+'/'+n));
+
+ for(const [key,name] of [['','All'],['fixed','Fixed'],['missed','Still missed'],['regressed','Regressed'],['retained','Still correct']]){
+   const count=key?s[key]:n,btn=createNode('button',name+' '+count);
+   btn.disabled=!count;btn.setAttribute('aria-pressed',String(filter===key));
+   btn.onclick=()=>renderPairs(key);stats.append(btn)
+ }
+ const order=['regressed','fixed','missed','retained'];
+ const options=pairs.map((p,i)=>({...p,i})).filter(p=>!filter||p.status===filter)
+   .sort((x,y)=>order.indexOf(x.status)-order.indexOf(y.status));
+ el('pairSelect').replaceChildren(...options.map(({row,i})=>new Option(row.title+' · '+row.timing+' · Expected '+label(row.target),i)));
+ showPair()
+}
+const v2Name='Jaya · station desk v2',v3Name='Jaya · station desk v3';
+async function openPairs(){
+ if(el('analysis').hidden)await openAnalysis();
+ closeConnection();preview.pause();toggleRail(false);
+ for(const [id,name,fallback] of [['agentBefore',v2Name,0],['agentAfter',v3Name,1]]){
+   const select=el(id);
+   select.replaceChildren(...agentRuns.map((r,i)=>new Option(r.name,i)));
+   const index=agentRuns.findIndex(r=>r.name===name);
+   select.selectedIndex=index<0?fallback:index;
+   select.onchange=()=>{
+     el('policy').value='run'+el('agentAfter').value;renderAnalysis()
+   }
+ }
+ el('policy').value='run'+el('agentAfter').value;
+ renderAnalysis();
+ el('versions').hidden=false;renderPairs();el('versions').scrollIntoView({block:'start'})
+}
+el('versionsEntry').onclick=openPairs;
+el('pairClose').onclick=closePairs;
+el('pairSelect').onchange=showPair;
+el('versions').addEventListener('play',e=>{
+ for(const audio of document.querySelectorAll('audio'))if(audio!==e.target)audio.pause()
+},true);
+el('pairExport').onclick=()=>{
+ const {pairs,...meta}=pairedView;
+ const results=pairs.map(({row,a,b,status})=>({sha:row.sha,title:row.title,timing:row.timing,target:row.target,
+   before:a.action,after:b.action,status,reason:b.reason}));
+ const link=document.createElement('a');link.download='kiski-baat-paired.json';
+ link.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...meta,results},null,2));link.click()
+};
+</script>
