@@ -89,7 +89,8 @@
 <div class="row"><div><h2 id="detailTitle"></h2><p id="decision"></p></div><button id="jump">Open in mixer ↗</button></div>
 <audio id="preview" controls></audio>
 <div id="explain"></div>
-<div class="detailsGrid"><div><h3>Original script</h3><span id="scriptView"></span></div><div><h3>Recorded Saaras transcript</h3><span id="turnView"></span></div></div>
+<div id="localDetail" hidden><h3>Selected agent · heard → replied</h3><p id="localText" lang="hi"></p></div>
+<div class="detailsGrid"><div><h3>Original script</h3><span id="scriptView"></span></div><div><h3>Saaras reference transcript</h3><span id="turnView"></span></div></div>
 <div class="row"><p id="labels"></p><label>Was the cue audible? <select id="review"><option>Unreviewed</option><option>Clear</option><option>Obscured</option></select></label></div>
 </section>
 <section><h2>Failure patterns</h2><p>Misses by scripted action, out of valid decisions for that action.</p><div id="breakdown"></div><p id="paired"></p></section>
@@ -267,6 +268,9 @@ function showDetails(row,scroll){
    (sourceRun()?'This agent has no written-script control.':!valid(ref)?'No valid script control.':
    'Written script: '+label(ref)+'. '+(ref!==row.target?'The policy missed the original script target.':
     valid(row.action)&&row.action!==ref?'Decision changed on the transcript. Compare wording and labels.':''));
+ const actual=sourceRun()?.results.find(r=>r.sha===row.sha);
+ el('localDetail').hidden=!actual?.transcript;
+ el('localText').textContent=actual?.transcript+' → '+(actual?.reply||'—');
  el('scriptView').textContent=m.script.map((line,i)=>(m.script_speakers||'AAB')[i]+'  '+line+(m.c_muted&&i===1?' (muted)':'')).join('\n');
  el('turnView').textContent=ev.turns.map(t=>t.speaker+'  '+t.text).join('\n');
  el('labels').textContent=(speakerGap(row)?'Incomplete speaker separation. ':'')+'Labels follow first appearance.';

@@ -169,6 +169,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 data = export_pack().read_bytes()
             return self.send(data,mime='application/zip')
+        if self.path=='/station':
+            from .jaya import STORIES
+            return self.send(STORIES.read_bytes()) if STORIES.exists() else self.send({},404)
         if self.path=='/library':
             from .agents import reports
             from .voice_agent import eligible
@@ -176,7 +179,8 @@ class Handler(BaseHTTPRequestHandler):
             from .experiments import cases
             from .trios import cases as trios
             scenes = [dict(s,id=key(s['draft'])) for s in library()]
-            return self.send(dict(agents=reports(),orders=[sha for sha,_ in eligible()],scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
+            from .jaya import STORIES
+            return self.send(dict(station=STORIES.exists(),agents=reports(),orders=[sha for sha,_ in eligible()],scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
                                   examples=list(trios())+list(cases()),records=records(),
                                   remaining={k:max(0,v-len(list((STORE/k).glob('*.attempt'))))
                                              for k,v in LIMIT.items()}))

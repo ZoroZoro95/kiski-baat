@@ -1,0 +1,87 @@
+<style>
+#stationButton{margin:0 19px 16px;color:#4732a0;border-color:#cec5f4}
+#station{width:min(810px,95vw);max-height:90dvh;padding:0}
+#station .deck{position:sticky;top:0;background:white;padding:20px 24px 14px;border-bottom:1px solid var(--border)}
+#station h2{font-size:21px;letter-spacing:-.6px}
+#station select{width:100%;margin:12px 0 8px;font-weight:600}
+#station audio{width:100%;height:38px;margin-top:9px}
+#station small{color:var(--mute)}
+#stationLog{padding:0 24px 22px;background:#f8f8fc}
+#stationLog article{padding-top:18px}
+#stationLog button{display:block;text-align:left;max-width:93%;border-radius:13px;line-height:1.5;font-size:16px;padding:10px 15px;margin:7px 0}
+#stationLog button:last-of-type{background:#ece8ff;border-color:#ded5ff;margin-left:auto;color:#392181}
+#stationLog button[aria-current=true]{outline:2px solid var(--violet)}
+#stationLog button small{display:block;font-size:11px;margin-bottom:4px;letter-spacing:.4px}
+#stationLog details{margin:8px 0;color:#525666}
+#stationLog details p{margin:6px 0;font-size:16px}
+#stationLog b{font-size:13px}
+#stationLog .ok{color:#116a51}
+#stationLog .miss{color:#a33a21}
+@media(max-width:550px){#station .deck,#stationLog{padding:12px}#station h2{font-size:17px}}
+</style>
+<dialog id="station" aria-labelledby="stationTitle">
+<div class="deck">
+<div class="row"><h2 id="stationTitle">Station pickup · Jaya</h2><button id="closeStation">Close</button></div>
+<select id="stationCase" aria-label="Station pickup conversation"></select>
+<small id="stationSummary"></small>
+<audio id="stationPlayer" controls aria-label="Full recorded conversation"></audio>
+<small>Bulbul Pro callers · Whisper Hindi · Qwen 3B · Lekha replies. Pauses shortened for replay.</small>
+</div>
+<div id="stationLog"></div>
+</dialog>
+<script>
+const stationPlayer=el('stationPlayer');
+let stationCalls;
+async function openStation(){
+ toggleRail(false);if(player)halt();
+ document.querySelectorAll('audio').forEach(a=>a.pause());
+ el('station').showModal();
+ if(!stationCalls){
+   try{
+     const data=await (await fetch('/station')).json();
+     el('stationCase').replaceChildren(...data.calls.map((c,i)=>new Option((i+1)+'  /  '+c.title,i)));
+     stationCalls=data.calls;
+     el('stationTitle').textContent='Station pickup · '+data.name;
+   }catch{
+     el('stationSummary').textContent='Could not load local recordings. Close and reopen to try again.';
+     return
+   }
+ }
+ showStation()
+}
+function showStation(){
+ const call=stationCalls[Number(el('stationCase').value)],log=el('stationLog');
+ const hits=stationCalls.filter(c=>c.turns[1].action===c.target).length;
+ log.replaceChildren();stationPlayer.src=url(call.audio);
+ el('stationSummary').textContent='Same request for five · '+hits+'/'+stationCalls.length+' correct on turn 2 · '+Math.round(call.duration)+'s · Select any line to listen.';
+ for(const [i,t] of call.turns.entries()){
+   const row=document.createElement('article'),score=document.createElement('b');
+   score.className=t.action===t.expected?'ok':'miss';
+   score.textContent='Turn '+(i+1)+' · Expected '+label(t.expected)+' / Got '+label(t.action)+' · '+t.cart.before+' → '+t.cart.after+' thalis'+(t.cart.pending?' pending':'')+' · '+(t.elapsed_ms/1000).toFixed(1)+'s processing';
+   const source=document.createElement('details'),caption=document.createElement('summary');
+   caption.textContent='Compare caller script';source.append(caption);
+   t.script.forEach((words,n)=>{
+     const p=document.createElement('p');p.lang='hi';p.textContent=(n?'B · ':'A · ')+words;source.append(p)
+   });
+   row.append(score,source);
+   for(const [at,title,text] of [[t.start,'WHISPER HEARD',t.transcript],[t.answer,t.spoken?'JAYA':'JAYA · NO AUDIO',t.reply]]){
+     const button=document.createElement('button'),meta=document.createElement('small'),line=document.createElement('span');
+     meta.textContent=at.toFixed(1)+'s  ·  '+title;line.lang='hi';line.textContent=text||'—';
+     button.append(meta,line);button.dataset.at=at;
+     button.onclick=()=>{stationPlayer.currentTime=at;stationPlayer.play()};
+     row.append(button)
+   }
+   log.append(row)
+ }
+ el('station').scrollTop=0
+}
+stationPlayer.ontimeupdate=()=>{
+ const lines=[...el('stationLog').querySelectorAll('button')];
+ const active=lines.filter(b=>Number(b.dataset.at)<=stationPlayer.currentTime).at(-1);
+ lines.forEach(b=>b.setAttribute('aria-current',String(b===active)))
+};
+el('stationCase').onchange=showStation;
+el('stationButton').onclick=openStation;
+el('closeStation').onclick=()=>el('station').close();
+el('station').onclose=()=>stationPlayer.pause();
+</script>

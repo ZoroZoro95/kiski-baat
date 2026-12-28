@@ -165,3 +165,29 @@ Start the studio and visit [Connect your agent](http://127.0.0.1:8767/#connect).
 ```
 
 The action is required. Transcript and reply are optional. Map the actual first attempted tool operation to KEEP, CHANGE or ASK. HTTP responses are self-reported by the endpoint. Use a fresh session with real actions disabled. Provider fees can apply. The token is cleared after the request. Results live in the tab and the report export preserves scores. Use the CLI adapter for streaming or vendor-specific protocols.
+
+## Independent local voice test on Apple Silicon
+
+The optional harness uses [Jayadev Rana’s Jaya](https://github.com/jayadevrana/local-voice-agent-mac/tree/0e659d56b9d27b4d515264ebf58bfa237fd4ef44) (MIT). It calls Jaya’s own transcribe and respond methods with Whisper large-v3-turbo configured for Hindi. The restaurant role, cart operations and replay adapters live here. MLX runs Qwen2.5 3B in place of Ollama. macOS Lekha speaks the generated reply in place of Kokoro. These are offline WAV turns with fixed boundaries. Microphone endpointing, live interruptions and telephony latency remain untested.
+
+Start with the Pro mixer WAVs described above. Install the optional dependencies and download the models once.
+
+```sh
+git clone https://github.com/jayadevrana/local-voice-agent-mac .local/upstream
+git -C .local/upstream checkout 0e659d56b9d27b4d515264ebf58bfa237fd4ef44
+uv venv --python 3.12 .local/jaya-env
+uv pip install --python .local/jaya-env/bin/python mlx-whisper==0.4.3 mlx-lm==0.29.1 sounddevice soundfile 'transformers<5'
+.local/jaya-env/bin/hf download mlx-community/whisper-large-v3-turbo
+.local/jaya-env/bin/hf download mlx-community/Qwen2.5-3B-Instruct-4bit --revision 4f83f8f146fdf28b512a06562b671d7af4fab457 --local-dir .local/qwen
+```
+
+Preview the optional station scripts with `python3 -m runner.long_calls`. Only `python3 -m runner.long_calls --paid` requests the six extra Bulbul Pro clips. Each attempt is marked before sending. Keep the local attempt files even after failures. This batch is separate from the browser’s generation limit.
+
+```sh
+.local/jaya-env/bin/python -m runner.jaya
+python3 -m runner.studio
+```
+
+Open [Connect your agent](http://127.0.0.1:8767/#connect) and select Jaya for the short recordings. Each mix gets a new session and the agent receives only PCM audio. The failure analysis view joins actions to fixtures by audio hash. The recorded Saaras transcript is a comparison reference.
+
+With the six additional clips present, [Long calls](http://127.0.0.1:8767/#station) replays three conversations. The agent retains its history within each call. The second caller uses exactly the same recording in all three. The third call adds a scripted clarification even if the agent already committed. Caller lines are fixed and agent replies are generated. Playback uses edited gaps. Processing times include local speech synthesis. The v2 adapter restricts the first output token to 3, 5 or 0 (ask) and forces a delimiter. The model chooses among these commands and generates the spoken words freely. Scores use simulated cart operations, so listen for disagreements between the spoken reply and the cart. No live orders are placed.

@@ -50,7 +50,7 @@ def b64(data):
 
 def template():
     web = ROOT / 'web'
-    return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->',(web/'analysis.html').read_text() + (web/'connect.html').read_text())
+    return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->',(web/'analysis.html').read_text() + (web/'connect.html').read_text() + (web/'station.html').read_text())
 
 
 def build(folder, out, anchors, comparison=None, label='Local fixtures'):
