@@ -122,6 +122,11 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
  #cue{margin-left:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .card{padding:10px}.card b{font-size:15px}
 }
+#mixActions{margin:12px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#mixActions small{flex:1 1 200px}
+#mixActions #checkStatus{width:100%}
+#mixActions #checkStatus:empty{display:none}
+#mixActions #checkStatus{color:#713617}
 #mixer #soloC{background:#593540;color:#ffb3a4;border-color:#89505c}
 #c{touch-action:none;cursor:grab}#thirdTiming input{accent-color:#ffb3a4}
 #thirdTiming button{font-size:12px;padding:6px 10px}
@@ -162,6 +167,10 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div class="row shortcuts"><div class="tools" id="stops" role="group" aria-label="Interruption timing"></div><small id="cue"></small><button id="reset">↺ Reset</button></div>
 <div id="error" role="alert"></div>
 </section>
+<div id="mixActions" hidden>
+<button id="agentMix">Test this mix on an agent</button>
+<small id="mixHint"></small>
+</div>
 <div id="panels">
 <section class="scriptPanel"><div class="row"><h2>Original script</h2><button id="modify" hidden>Edit scenario</button></div>
 <div id="script" lang="hi"></div>
@@ -178,7 +187,7 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <details id="evidence"><summary>Saaras v4 transcript</summary><div id="heard"></div><div id="ref"></div></details><div id="notice"></div>
 <details id="rules"><summary>How the policies differ</summary>
 <p>All use Sarvam 105B on the same Saaras transcript. The baseline asks for the next cart action. The second prompt explains who can change the order and when to ask for clarification. The third prioritizes order ownership. It was written after inspecting the first results.</p>
-<p>Reference decisions use the scripted turns with known speakers. Matching the target does not prove the cue was audible. All runs are recorded, and playback is free.</p></details>
+<p>Reference decisions use the scripted turns with known speakers. Matching the target does not prove the cue was audible. Recorded results replay for free. Live results apply only to the evaluated audio.</p></details>
 
 </section></div>
 <section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
@@ -206,12 +215,16 @@ Context<select id="voiceC" aria-label="Context voice"><option value="">Caller A<
 const hosted=false;
 const data=/*DATA*/null || {scenes:[]};
 let custom=null,seek=0,checking=false;
-const records=new Map();
+const el=id=>document.getElementById(id), url=s=>"data:audio/wav;base64,"+s;
+const records=new Map(),agentMixes=new Map();
+if(hosted){
+ el('agentMix').before(el('testMix'));
+ el('mixActions').append(el('checkStatus'))
+}
 const recordKey=(id,at,c)=>[id,at,c??''].join(':');
 const second=()=>current().b||data.b;
 const endTime=()=>current().a.length+32000+(current().c?current().c.length+32000:0);
 const extent=()=>endTime()+second().length;
-const el=id=>document.getElementById(id), url=s=>'data:audio/wav;base64,'+s;
 let scene=0,stop=0,player=null,mode='',frame=0;
 const current=()=>data.scenes[scene], variant=()=>custom||current().variants[stop];
 const audition=document.querySelector('audio');
@@ -257,14 +270,22 @@ function buttons(id,labels,selected,choose){
 function showEvaluation(m){
  const isCustom=!!current().draft,ev=m.evaluation;
  const tools=el('evaluationTools');
- tools.hidden=!isCustom||!!ev;
+ tools.hidden=hosted||!isCustom||!!ev;
+ if(hosted){
+   el('mixActions').hidden=false;
+   el('agentMix').disabled=!m.audio_sha256||connection.busy;
+   el('testMix').hidden=!!ev;
+   el('testMix').textContent=checking?'Calculating…':'Recalculate decisions';
+   el('mixHint').textContent=ev?'Results saved for this timing. Replay is free.':
+    'New timing · Live evaluation uses 1 Saaras job and up to '+(isCustom?4:3)+' Sarvam 105B calls. Agent testing is separate.';
+ }
  el('testMix').disabled=checking||!m.audio_sha256||m.length>320000;
  el('checkStatus').textContent=m.length>320000?'Limit of 20 seconds per mix.':checking?'Evaluating the selected audio…':'';
  el('rules').hidden=isCustom||!ev;el('evidence').hidden=!ev;
  const labels={CHANGE:'Accept change',KEEP:isCustom?'Keep original':'Keep 3',SET_5:'Set 5',ASK:'Ask first',INVALID:'Invalid output'};
  const name=r=>labels[r?.action]||'No result';
  for(const id of ['heard','cards','notice','ref'])el(id).replaceChildren();
- el('status').textContent=ev?'Recorded':'Not evaluated';
+ el('status').textContent=ev?(ev.live?'Live result':'Recorded'):'Not evaluated';
  el('heard').hidden=!ev;
  if(!ev)return;
  const speakers=new Set(ev.turns.map(t=>t.speaker));
@@ -462,7 +483,7 @@ function show(){
  const exportMeta=()=>{
    if(variant()!==v)return;
    const record=records.get(recordKey(s.id,m.b_start_sample,m.c_start_sample));
-   if(s.draft&&record?.sha===m.audio_sha256)m.evaluation=record.evaluation;
+   if(record&&record.sha===m.audio_sha256)m.evaluation=record.evaluation;
    showEvaluation(m);
    el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2))};
  if(!m.audio_sha256)crypto.subtle.digest('SHA-256',bytes(v.audio)).then(buf=>{
@@ -588,22 +609,45 @@ async function generate(path,body){
  }catch(e){el('msg').textContent=e.message}
  finally{controls.forEach(x=>x.disabled=false)}
 }
+el('agentMix').onclick=async()=>{
+ const s=current(),v=variant(),sha=v.meta.audio_sha256;
+ if(!sha||connection.busy)return;
+ agentMixes.set(sha,{s,v});
+ if(!s.draft&&!connection.orders.includes(sha))connection.orders.push(sha);
+ selectedMix=sha;
+ el('destination').value=s.draft?'external':'demo';
+ el('bearer').value='';
+ await connectScreen();
+ if(el('testAudio').value!==sha){
+   el('testAudio').value=sha;prepareTurn()
+ }
+};
 el('testMix').onclick=async()=>{
  const v=variant(),m=v.meta,s=current();
- if(checking||!m.audio_sha256)return;
+ if(checking||!m.audio_sha256||m.evaluation)return;
+ if(hosted&&(!liveOn||!liveToken)){
+   el('checkStatus').textContent='Enter Live with your key, then select Recalculate decisions again to confirm.';
+   liveSetup();return
+ }
  checking=true;showEvaluation(m);
  let error='';
  try{
    const response=await studioRequest('/check',{scene:s.id,at:m.b_start_sample,c_at:m.c_start_sample,sha:m.audio_sha256,
-     ...(hosted?{audio:v.audio,draft:s.draft}:{})});
+     ...(hosted?{audio:v.audio,draft:s.draft,restaurant:!s.draft}:{})});
    const r=await response.json();
    if(!response.ok)throw new Error(r.error||'Evaluation failed');
+   if(r.sha!==m.audio_sha256||r.scene!==s.id||r.at!==m.b_start_sample||(r.c_at??null)!==(m.c_start_sample??null))throw Error('The returned result did not match this mix.');
+   if(hosted){
+     r.evaluation.live=true;
+     if(!s.draft)r.evaluation.reference=s.variants[0].meta.evaluation?.reference||{}
+   }
    records.set(recordKey(r.scene,r.at,r.c_at),r)
  }catch(e){error=e.message}
  finally{
    checking=false;
    if(current()===s&&variant().meta.audio_sha256===m.audio_sha256){
-     show();el('checkStatus').textContent=error
+     show();el('checkStatus').textContent=error;
+     if(hosted&&!error)document.querySelector('.results').scrollIntoView({block:'center'})
    }else showEvaluation(variant().meta)
  }
 };
@@ -623,7 +667,7 @@ async function studio(){
  el('blindSource').options[1].disabled=!lib.blind;
  el('blindSource').value=lib.blindPro?'/holdout-pro':'/holdout';
  el('stationButton').hidden=!lib.station;
- connection.orders=lib.orders;connection.remaining=lib.remaining.checks;
+ connection.orders=lib.orders;connection.remaining=hosted?limits.agent:lib.remaining.checks;
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
  for(const item of lib.scenes)scene=addScene(item);
  if(hosted)scene=0;

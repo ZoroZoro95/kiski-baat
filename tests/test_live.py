@@ -58,6 +58,29 @@ class Hosted(unittest.TestCase):
         self.assertEqual(client.return_value.chat.completions.call_count,4)
         self.assertFalse(Path(transcribe.call_args.kwargs['cache']).exists())
 
+    @patch('runner.live.ev.transcribe')
+    @patch('runner.live.client_for')
+    def test_retimed_restaurant_uses_only_three_audio_decisions(self,client,transcribe):
+        def fake(c,inputs,settings,cache):
+            wav,sha=inputs[0]
+            self.assertEqual(wav.read_bytes(),self.wav)
+            live.ev.save(live.ev.transcript_path(sha,settings,cache),[dict(speaker='A',text='sample')])
+        transcribe.side_effect=fake
+        chat=client.return_value.chat.completions
+        chat.return_value=NS(choices=[NS(message=NS(content='{"action":"SET_5"}'))],usage=None)
+        result=live.run('check',dict(self.data,at=73,restaurant=True,scene='handoff'),self.key)
+        self.assertEqual((result['scene'],result['at'],result['sha']),('handoff',73,self.data['sha']))
+        self.assertEqual(result['evaluation']['observed']['context']['action'],'SET_5')
+        self.assertEqual(result['evaluation']['reference'],{})
+        self.assertEqual(chat.call_count,3)
+        transcribe.assert_called_once()
+
+    @patch('runner.live.client_for')
+    def test_unknown_restaurant_rejected_before_billing(self,client):
+        with self.assertRaises(ValueError):
+            live.run('check',dict(self.data,at=73,restaurant=True,scene='other'),self.key)
+        client.assert_not_called()
+
     @patch('runner.live.voice_agent.speak',return_value=None)
     @patch('runner.live.client_for')
     def test_sandbox(self,client,speak):

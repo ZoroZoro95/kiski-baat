@@ -20,6 +20,12 @@ The experiment reuses one recording of the second voice across all three scenari
 
 To test your own agent, leave the key blank, enter Live and connect an authorized HTTPS sandbox that allows browser requests from `https://kiski-baat.vercel.app`. Use fictional data. Download new results before reloading. Switching to Demo clears the Sarvam key. The interface limits attempts per page to four drafts, three renders, four evaluations and four sandbox runs. Reloading resets these counters. Check your provider balance separately.
 
+### Test a changed timing
+
+Drag Voice B or enter its start time. Below the mixer, **Recalculate decisions** uses the exact edited WAV for a fresh Saaras transcript and Sarvam 105B decisions. The three original restaurant cases reuse the recorded script comparison. Previously evaluated timings load their results for free. New evaluations stay in this tab.
+
+**Test this mix on an agent** opens the agent screen with that recording selected, even without a prior evaluation. The original restaurant cases support the Thali desk sandbox. For other cases, choose your own HTTPS sandbox. Check the recording and click **Run one test**. Moving a voice never triggers a paid request.
+
 ## Current milestone
 
 Bulbul v4 Pro voices both callers. Drag the interruption freely or select one of five reproducible timing presets. The local evaluator uses Saaras v4 speaker transcription and compares three Sarvam 105B policies on recorded and scripted turns.

@@ -52,7 +52,8 @@ async function studioRequest(path,body){
  requireLive();
  const op=path.slice(1);
  if(!Object.hasOwn(limits,op)||limits[op]<=0)throw Error('Page session limit reached.');
- if(!confirm(prices[op]+'. Your Sarvam account will be charged. Continue?'))throw Error('Cancelled. No request sent.');
+ const cost=op==='check'&&body.restaurant?'1 Saaras v4 job and up to 3 Sarvam 105B decisions':prices[op];
+ if(!confirm(cost+'. Your Sarvam account will be charged. Continue?'))throw Error('Cancelled. No request sent.');
  limits[op]--;
  const response=await fetch('/api/live',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
    headers:{'Content-Type':'application/json','X-Sarvam-Key':liveToken},body:JSON.stringify({operation:op,data:body})});

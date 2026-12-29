@@ -99,6 +99,7 @@ function trace(run,result,origin){
    ' · '+new Date(result.recorded).toLocaleString();
 }
 function prepareTurn(){
+ if(hosted)connection.remaining=limits.agent;
  silenceConnection();el('isSandbox').checked=false;
  const external=own(),row=chosen(),recorded=!external&&cachedTurn();
  el('sample').hidden=!row;
@@ -118,7 +119,7 @@ function populateConnection(){
  el('ownEndpoint').hidden=!external;el('builtIn').hidden=external||jayaSelected();
  const rows=fixtures.filter(x=>external||(jayaSelected()?localRun()?.results.some(r=>r.sha===x.sha):connection.orders.includes(x.sha)));
  el('testAudio').replaceChildren(...rows.map(x=>new Option(x.title+' · '+x.timing,x.sha)));
- const match=external?selectedMix:localRun()?.results.at(-1)?.sha;
+ const match=external||agentMixes.has(selectedMix)?selectedMix:localRun()?.results.at(-1)?.sha;
  if(rows.some(x=>x.sha===match))el('testAudio').value=match;
  prepareTurn()
 }
@@ -181,7 +182,7 @@ el('runAgent').onclick=async()=>{
        if(old)run.results.unshift(...old.results)
      }
      if(old)agentRuns[agentRuns.indexOf(old)]=run;else agentRuns.push(run);
-     if(!data.cached)connection.remaining=Math.max(0,connection.remaining-1);
+     if(!hosted&&!data.cached)connection.remaining=Math.max(0,connection.remaining-1);
    }
    agentOptions();prepareTurn();
    trace(run,run.results.find(x=>x.sha===row.sha),run.mode+' · '+run.name)
@@ -189,7 +190,8 @@ el('runAgent').onclick=async()=>{
    el('traceOrigin').textContent='Run stopped';
    el('endpointMessage').textContent=err.message+' Check the agent log before trying again.'
  }finally{
-   el('connectionInputs').disabled=false;connection.busy=false;el('bearer').value='';el('isSandbox').checked=false
+   el('connectionInputs').disabled=false;connection.busy=false;
+   if(hosted&&current())el('agentMix').disabled=!variant().meta.audio_sha256;el('bearer').value='';el('isSandbox').checked=false
  }
 };
 el('viewScore').onclick=()=>{

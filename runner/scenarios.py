@@ -71,7 +71,7 @@ def build(folder, out, anchors, comparison=None, label='Local fixtures'):
         middle = clips[key]
         phrase = LINES[key] if key != 'handoff' else LINES['pass']+' '+LINES['final']
         a = clips['open'] + silence(600) + middle
-        entry = dict(title=title, cue=word, action=action, reason=reason,
+        entry = dict(id=key, title=title, cue=word, action=action, reason=reason,
                      a=source(a), variants=[])
         for offset in POSITIONS:
             samples, meta = mix(clips['open'], middle, clips['five'], points[key],

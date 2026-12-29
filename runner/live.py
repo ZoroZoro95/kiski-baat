@@ -48,27 +48,30 @@ def audio_input(data):
 
 def evaluate(data, token, folder):
     raw = audio_input(data)
-    d = studio.validate(data['draft'])
-    third = len(d['voices'])==3
+    restaurant = data.get('restaurant') is True
+    if restaurant and data.get('scene') not in ('separate','handoff','unclear'):
+        raise ValueError('Unknown restaurant case')
+    d = None if restaurant else studio.validate(data['draft'])
+    third = not restaurant and len(d['voices'])==3
     at, c_at = data['at'],data.get('c_at')
     if type(at)!=int or not 0<=at<=320000 or (third and (type(c_at)!=int or not -1<=c_at<=320000)):
         raise ValueError('Invalid timing')
     muted = third and c_at==-1
     settings = dict(ev.STT,num_speakers=3 if third and not muted else 2)
-    policies = check.MULTI if third else ev.CUSTOM
+    policies = ev.POLICIES if restaurant else (check.MULTI if third else ev.CUSTOM)
     sha = data['sha']
     wav = folder/'input.wav'
     wav.write_bytes(raw)
     client = client_for(token)
     ev.transcribe(client,[(wav,sha)],settings,cache=folder)
     rows = json.loads(ev.transcript_path(sha,settings,folder).read_text())
-    script = [dict(speaker=s,text=d[k]) for s,k in zip('ACB' if third else 'AAB',
+    script = [] if restaurant else [dict(speaker=s,text=d[k]) for s,k in zip('ACB' if third else 'AAB',
               ('open','context','interrupt')) if s!='C' or not muted]
     def judge(items):
         return {p:ev.decide(client,items,p,policies,cache=folder) for p in policies}
     result = dict(stt=settings['model'],model='sarvam-105b',turns=rows,settings=settings,
-                  observed=judge(rows),reference=judge(script))
-    return dict(scene=ev.key(d),at=at,c_at=c_at if third else None,sha=sha,evaluation=result)
+                  observed=judge(rows),reference={} if restaurant else judge(script))
+    return dict(scene=data["scene"] if restaurant else ev.key(d),at=at,c_at=c_at if third else None,sha=sha,evaluation=result)
 
 
 def agent(data, token):
