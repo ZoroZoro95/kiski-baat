@@ -1,0 +1,143 @@
+<style>
+#tourToggle{color:#5935b8;border-color:#dcd3fb;padding:6px 10px}
+.analysing #tourToggle{display:none}
+#tour{border:1px solid #dbd4fa;background:linear-gradient(110deg,#f2efff,#fff);border-radius:15px;margin-bottom:20px;padding:14px 18px}
+#tourSteps{display:flex;gap:5px;flex:1}
+#tourSteps button{display:flex;align-items:center;gap:6px;border:none;background:none;padding:4px 8px;color:#58536d}
+#tourSteps button span{border-radius:50%;background:#e4e0f5;color:#554482;width:22px;line-height:22px;font-size:12px}
+#tourSteps button[aria-current],#tourSteps button:hover{background:#e8e2ff;color:#4520ac}
+#tourSteps button[aria-current] span,#tourNext{background:#6040cf;color:white}
+#tourBody{margin-top:12px;gap:12px}
+#tourBody>div:first-child{flex:1 1 310px}
+#tourBody p{font-size:13px;color:#524e66;margin-top:3px;max-width:68ch}
+#tourTry{color:#5235ba;border-color:#d7cdfa}
+#tourNext:hover{background:#462ba6}
+#tourContinue{margin-top:14px;color:var(--violet)}
+details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid #e1dafb;border-radius:10px;color:#432996}
+.walk ol{margin:10px 0 0;padding-left:20px;color:#38354c;font-size:14px;line-height:1.5}
+.walk li+li{margin-top:6px}
+.walk li::marker{color:#6040cf;font-weight:bold}
+@media(max-width:720px){
+ #tour{padding:11px;margin-bottom:14px}
+ #tourSteps{justify-content:space-between;flex-basis:100%;gap:1px}
+ #tourSteps button{flex-direction:column;gap:2px;padding:4px 6px;font-size:12px}
+ #tourBody .tools{width:100%;justify-content:space-between}
+ #tourBody h2{font-size:16px}
+}
+</style>
+<div id="tour" role="region" aria-label="Studio walkthrough" hidden>
+ <div class="row"><div id="tourSteps" role="group" aria-label="Choose a step"></div></div>
+ <div id="tourBody" class="row">
+  <div aria-live="polite"><h2 id="tourTitle"></h2><p id="tourText"></p></div>
+  <div class="tools"><button id="tourTry"></button><button id="tourNext"></button></div>
+ </div>
+</div>
+<script>
+if(hosted){
+ const tour=el('tour'),toggle=document.createElement('button');
+ toggle.id='tourToggle';toggle.setAttribute('aria-controls','tour');
+ el('analysisBtn').before(toggle);el('room').prepend(tour);
+ const replay=()=>{halt();seek=0;start('play')};
+ const steps=[
+  ['Listen','Whose instruction counts?',
+   'Play the call. Did the caller give someone else permission to make a change? Use Solo A and Solo B to hear each voice separately.',
+   '▶ Play from start',replay],
+  ['Move','Can you still hear the clue?',
+   'Drag the second waveform or adjust Voice B start. Try a timing preset to hear the same words overlap. Reset restores the original mix.',
+   'Try another timing',()=>{
+    const buttons=Array.from(el('stops').children);
+    const active=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+    buttons[(active+1)%buttons.length].click();replay()
+   }],
+  ['Inspect','Did the agent follow the right speaker?',
+   'Compare Expected action with Agent decisions. Open the Saaras transcript to see what was heard. If there’s no result, choose a recorded preset.',
+   'See decisions',()=>{
+    if(!el('evidence').hidden)el('evidence').open=true;
+    const target=document.querySelector('#panels .results');
+    resume.hidden=false;
+    target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center'})
+   }],
+  ['Compare','Find the calls that went wrong',
+   'Open Failure analysis and select a miss in the timing grid. Use Before & after in the case library to compare two agents on identical audio.',
+   'Failure analysis',()=>el('analysisBtn').click()]
+ ];
+ let index=0;
+ function selectStep(i){
+  resume.hidden=true;index=i;
+  const [,title,text,action]=steps[i];
+  el('tourTitle').textContent=title;el('tourText').textContent=text;
+  el('tourTry').textContent=action;
+  el('tourNext').textContent=i===steps.length-1?'Finish':'Next →';
+  [...el('tourSteps').children].forEach((b,n)=>{
+   if(n===i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
+  })
+ }
+ function showTour(visible,save=true){
+  resume.hidden=true;tour.hidden=!visible;toggle.textContent=visible?'Hide guide':'How to use';
+  toggle.setAttribute('aria-expanded',String(visible));
+  if(save){
+   try{localStorage.setItem('kb-guide-v1',visible?'open':'closed')}catch{}
+   if(visible)selectStep(0);else toggle.focus()
+  }
+ }
+ steps.forEach(([label],i)=>{
+  const b=document.createElement('button'),n=document.createElement('span');
+  n.textContent=i+1;b.append(n,label);b.onclick=()=>selectStep(i);el('tourSteps').append(b)
+ });
+ toggle.onclick=()=>showTour(tour.hidden);
+ const resume=document.createElement('button');
+ resume.id='tourContinue';resume.textContent='Continue to comparison ↑';resume.hidden=true;
+ document.querySelector('#panels .results').append(resume);
+ resume.onclick=()=>{
+  selectStep(3);el('tourTry').focus({preventScroll:true});tour.scrollIntoView({block:'center'})
+ };
+ el('tourNext').onclick=()=>index===steps.length-1?showTour(false):selectStep(index+1);
+ el('tourTry').onclick=()=>{if(current())steps[index][4]()};
+ selectStep(0);
+ let visible=true;
+ try{visible=localStorage.getItem('kb-guide-v1')!=='closed'}catch{}
+ showTour(visible,false);
+ function walk(anchor,title,lines){
+  const box=document.createElement('details'),head=document.createElement('summary'),list=document.createElement('ol');
+  box.className='walk';head.textContent=title;
+  for(const line of lines){const li=document.createElement('li');li.textContent=line;list.append(li)}
+  box.append(head,list);document.querySelector(anchor).after(box)
+ }
+ walk('#analysis > .row','How to investigate a failure',[
+  'Choose a decision source. Start with the baseline and look for a missed action in the timing grid.',
+  'Select a cell and listen for the words that establish who can change the order. Compare the transcript with the script.',
+  'Switch sources to check whether the same mix still fails. Use Report JSON to save the results.'
+ ]);
+ walk('#connect > .row','How to test your agent',[
+  'For a free example, choose a recorded Jaya version and a recording. Read the agent trace.',
+  'For your own agent, enter Live without a Sarvam key. Choose Your HTTPS endpoint and check Endpoint requirements. Use a sandbox with real actions disabled.',
+  'Enter a version name and test URL. Preview the recording, confirm permission and choose Run one test. Your provider may charge for the request.',
+  'Compare the action with the target. Repeat with a different version on the same recording.'
+ ]);
+ walk('#liveSetup > .row','Which Live setup do I need?',[
+  'For a custom call or the Sarvam sandbox, enter your own key. For an external agent, leave the field blank.',
+  'Choose Enter live mode. Open Cases on small screens, then choose New scenario or Connect your agent.',
+  'Download results before reloading. Return to Demo to clear your Sarvam key.'
+ ]);
+ walk('#creator > .row','How to build a test call',[
+  'Load a free example or describe who is speaking, what changes and whose instruction counts. Draft with 105B is a paid Live action.',
+  'Review the words, voices and delivery. Choose whether the agent should keep the original request, accept the change or ask first.',
+  'Render with Bulbul Pro in Live mode. Listen, move Voice B and use Evaluate this mix. Review each charge before confirming.'
+ ]);
+ walk('#versions > .row','How to compare versions',[
+  'Choose the agents in Before and After. Only shared recordings count.',
+  'Select a recording and play it once. Compare both actions with the target.',
+  'Check regressions as well as fixes. Save the comparison with Paired JSON.'
+ ]);
+ walk('#blind .top','How to read the blind test',[
+  'Choose a voice source and start with the original blind test. The scripts were unseen when those versions ran.',
+  'Pick a call. Switch between clean and overlapping speech, then compare the two Jaya versions.',
+  'Choose the same-audio retest to inspect v4. Those cases informed the fix, so the retest measures recovery on known calls.'
+ ]);
+ walk('#station .row','How to review a long call',[
+  'Select a conversation and listen to how the caller sets up the request.',
+  'Select a line to replay the interruption. Decide whether that speaker has permission to change the order.',
+  'Check the second decision against the expected action, then try another conversation.'
+ ])
+}
+</script>
