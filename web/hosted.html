@@ -35,7 +35,7 @@ function setMode(enabled){
  if(!enabled){el('bearer').value='';el('isSandbox').checked=false}
  el('hostStatus').textContent=enabled?(liveToken?'Live · Your key · Confirm each charge':'Live · HTTPS agents only · Click Live to add a key'):'Demo · Free playback and analysis';
  el('allowance').textContent=enabled?'Live · Confirm each paid request. New results last until reload.':'Demo · Explore scripts for free. Choose Live to generate new voices.';
- if(!el('connect').hidden)prepareTurn();
+ if(el('connect').open){clearPermission();updateLiveStep()}
 }
 function liveSetup(){
  el('liveLimits').textContent='Remaining in this page session · '+Object.entries(limits).map(([k,n])=>n+' '+k).join(' · ');
@@ -69,7 +69,6 @@ if(hosted){
  el('liveClose').onclick=()=>el('liveSetup').close();
  el('liveSetup').onclose=()=>{el('liveKey').value=''};
  window.addEventListener('pagehide',()=>setMode(false));
- el('builtIn').querySelector('p').textContent='Saaras v4 → Sarvam 105B → mock cart → recorded Hindi confirmation. Restaurant fixtures only.';
  setMode(false)
 }
 </script>

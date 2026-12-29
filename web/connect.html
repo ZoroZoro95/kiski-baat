@@ -1,84 +1,263 @@
 <style>
-#connect{background:#fff;padding:22px;border:1px solid #dbd8ed}
-#connect .step{font-size:12px;color:#67539b;font-weight:650;letter-spacing:.04em;margin:0 0 7px}
-#connect fieldset{padding:0;margin:0;border:none;min-width:0}
-#connect select,#connect input:not([type=checkbox]){width:100%;max-width:100%;margin-top:5px}
-#connect label{display:block;font-weight:550;font-size:13px;margin:12px 0}
-#connect .connectionGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
-#receipt{background:#f6f5fd;border-radius:12px;padding:17px;overflow-wrap:anywhere}
-#receipt h3{margin:14px 0 3px}
-#receipt audio,#sample{height:36px}
-#receipt .said{font-size:17px;line-height:1.5;color:#272242;margin:6px 0}
-#decisionBadge{font-size:12px;padding:4px 9px;border-radius:7px;font-weight:650}
-#cartChange{font-size:20px;font-weight:650;letter-spacing:-.5px;margin:14px 0 5px}
-#runAgent,#connectEntry{background:var(--violet);color:white;border:0}
-#runAgent{width:100%;padding:12px;margin-top:10px}
-#runAgent:disabled{cursor:not-allowed}
-#connectionNote{font-size:13px;color:#554288;margin:8px 0}
-#connect .contract{background:#f6f7fb;border:0;padding:10px;border-radius:10px;overflow-wrap:anywhere}
-#connect summary{font-weight:600}
-#connect #endpointMessage{color:#943618;overflow-wrap:anywhere}
-#connectEntry{margin:-10px 19px 14px;background:#efecff;color:#5435bd}
-#viewScore{margin-top:10px}
-@media(max-width:740px){#connect .connectionGrid{grid-template-columns:1fr}#connect{padding:14px}}
+#connectEntry{margin:-10px 19px 14px;background:#efecff;color:#5435bd;border:0}
+body:has(#connect[open]){overflow:hidden}
+#connect{width:min(610px,96vw);max-height:94dvh;padding:0;overflow:auto;overflow-wrap:anywhere}
+#connect .connectHead,#connectMain,#connectFoot{padding:18px 24px}
+#connect .connectHead{background:#f7f6fe;border-bottom:1px solid #ece9f8;color:#514285}
+#connectSteps{display:flex;gap:6px;margin-top:12px}
+#connectSteps span{flex:1;border-top:4px solid #e4e2ef;padding-top:6px;font-size:12px;color:#625f77}
+#connectSteps .reached{color:#5430bc;border-color:#7954e5;font-weight:650}
+#connect h2{font-size:23px;letter-spacing:-.7px;outline:none;line-height:1.25}
+#connect p{margin:8px 0 14px;font-size:14px;color:#555970}
+#connect label{font-weight:600;color:#36374b;font-size:14px}
+#connect fieldset{min-width:0;border:0;padding:0;margin:0}
+#connect select,#connect input:not([type=checkbox]){display:block;width:100%;min-width:0;margin-top:5px;font-size:16px}
+#connect audio{height:38px;margin-top:8px}
+#connect .route{display:flex;width:100%;align-items:center;gap:10px;padding:14px;text-align:left;margin:9px 0;border-radius:12px;font-size:15px}
+#connect .route span{flex:1}
+#connect .route small{display:block;font-size:13px;margin-top:4px;font-weight:400;line-height:1.45}
+#connect .route em{font-size:12px;font-style:normal;color:#165e52;background:#def6ef;border-radius:16px;padding:4px 8px}
+#connect .route .paid{background:#fff1db;color:#7d470a}
+#connect .route:disabled{cursor:default}
+#connect .route:first-of-type:not(:disabled){background:#f6f3ff;border-color:#baa9fc}
+#connect .callBox,#connect .contract,#connect .howBox{background:#f6f5fc;border-radius:12px;padding:13px 15px;margin-top:12px;border:0}
+#connect .contract summary{color:#5538ac}
+#connect .contract code{white-space:pre-wrap;font-size:12px}
+#connect #connectionNote{margin:6px 0 0}
+#connect #consentLine{display:flex;align-items:flex-start;gap:8px;font-weight:500}
+#connect #isSandbox{flex:none;min-width:0;width:18px;height:18px;accent-color:#6040cf}
+#connect #endpointMessage:not(:empty){color:#883218;padding:9px;background:#fff2e7;margin:0 0 10px;border-radius:9px}
+#connectFoot{position:sticky;bottom:0;background:white;border-top:1px solid var(--border);padding-block:14px}
+#connect #connectNext,#runAgent,#viewScore{padding:11px 15px;background:var(--violet);color:white;border:none}
+#connect #cartChange{font-size:19px;letter-spacing:-.4px;font-weight:650;margin-top:10px}
+#connect #decisionBadge{font-size:13px;padding:4px 9px;border-radius:7px;font-weight:650}
+#connect .said{font-size:17px;line-height:1.5;margin:5px 0 12px}
+#connect #manualWav{display:inline-block}
+#connect #traceTime,#connect #traceOrigin{font-size:13px}
+#connect #traceFinding .diagnosis{padding:12px;margin-bottom:14px}
+#connect .connectInfo{font-size:13px;color:#605e76;margin-top:12px}
+#connect #exitConnect{font-size:20px;border:none;background:transparent;padding:0 6px}
+@media(max-width:500px){
+ #connect .connectHead,#connectMain,#connectFoot{padding:14px}
+ #connect h2{font-size:21px}
+ #connect .route{padding:11px;gap:6px;font-size:14px}
+ #connect #connectSteps span{font-size:11px}
+}
 </style>
-<section id="connect" hidden>
-<div class="row"><h2>Connect your agent</h2><button id="exitConnect">Close</button></div>
-<p>One recording per run. Only use test environments with real actions disabled.</p>
-<div class="connectionGrid">
+<dialog id="connect" aria-labelledby="connectTitle" hidden>
+<div class="connectHead">
+ <div class="row"><b id="connectProgress"></b><button id="exitConnect" aria-label="Close agent wizard">×</button></div>
+ <div id="connectSteps"><span>Agent</span><span>Recording</span><span>Test</span><span>Result</span></div>
+</div>
+<div id="connectMain">
+<h2 id="connectTitle" tabindex="-1"></h2>
 <fieldset id="connectionInputs">
-<label>Agent<select id="destination"><option value="demo">Thali desk · Sarvam sandbox</option><option value="jaya">Jaya v2 · original</option><option value="jaya3">Jaya v3 · order guard</option><option value="external">Your HTTPS endpoint</option></select></label>
-<div id="ownEndpoint" hidden>
-<label>Version name<input id="endpointName" maxlength="70" placeholder="Delivery agent v1"></label>
-<label>Test URL<input type="url" id="endpoint" placeholder="https://sandbox.example.com/voice" autocomplete="off"></label>
-<label>Optional bearer token<input id="bearer" type="password" autocomplete="off" placeholder="Sent directly to the test URL"></label>
-<details class="contract"><summary>Endpoint requirements</summary>
-<p>Accept POST with raw audio/wav, 16 kHz mono PCM16. Allow browser CORS from http://127.0.0.1:8767 for POST and the Content-Type and optional Authorization headers. Return JSON with an action of KEEP, CHANGE or ASK, plus optional transcript and reply strings. For three-thali tests you can also report a cart with before, after and pending fields.</p>
-<code>{"action":"ASK","reply":"तीन या पाँच?"}</code>
-<p>No script, expected answer or Sarvam key is sent. Use a temporary test token. The URL must use HTTPS without credentials, query parameters or redirects. For other protocols, use the CLI adapter.</p></details>
+<div id="routes">
+ <p id="routeHint"></p>
+ <button class="route" data-route="jaya3"><span>Try a recorded example<small>Hear how Jaya handled a restaurant call. No account or setup needed.</small></span><em>Free</em></button>
+ <button class="route" data-route="manual"><span>Test my agent by hand<small>Download a call, try it in your test environment and enter the action yourself.</small></span><em>No API</em></button>
+ <button class="route" data-route="external"><span>Send audio to my agent<small>Connect a sandbox URL that accepts a WAV recording and returns a decision.</small></span><em>HTTPS</em></button>
+ <button class="route" data-route="demo"><span>Run the Sarvam order assistant<small>Test a restaurant order in a simulated cart. New runs use Sarvam credits.</small></span><em class="paid">Sandbox</em></button>
+ <p class="connectInfo" id="routeLimits"></p>
 </div>
-<div id="builtIn"><p>Fresh Saaras v4 recognition → Sarvam 105B → mock cart → local Hindi speech. Restaurant recordings only.</p></div>
-<label>Recording<select id="testAudio"></select></label>
-<audio controls id="sample" aria-label="Input recording"></audio>
-<p id="connectionNote"></p>
-<label id="consentLine" hidden><input type="checkbox" id="isSandbox"> I have permission to send this recording and the agent cannot perform real actions.</label>
-<button id="runAgent">Run one test</button>
+<div id="recordingStep" hidden>
+ <p id="recordingHelp"></p>
+ <label id="jayaVersion">Recorded agent<select id="destination"><option value="jaya3">Jaya v3 · Order check</option><option value="jaya">Jaya v2 · Original</option></select></label>
+ <label>Which call should we use?<select id="testAudio"></select></label>
+ <small id="recordingHint"></small>
+</div>
+<div id="callPreview" class="callBox" hidden>
+ <strong id="selectedRecording"></strong>
+ <audio controls id="sample" aria-label="Input recording"></audio>
+ <p id="connectionNote"></p>
+</div>
+<div id="testStep" hidden>
+ <div id="liveConnect" hidden><p id="liveHelp"></p><button id="connectLive">Live settings</button></div>
+ <div id="ownEndpoint" hidden>
+  <p>Use a test URL from your agent’s developer. A website link or phone number won’t work here.</p>
+  <details class="contract"><summary>Technical requirements for your developer</summary>
+   <p id="contractOrigin"></p>
+   <p>Return JSON with the first attempted action. KEEP retains the original request, CHANGE accepts the new one and ASK requests confirmation. Transcript and reply are optional.</p>
+   <code>{"action":"ASK","transcript":"तीन थाली… पाँच कर दो","reply":"तीन रखें या पाँच?"}</code>
+   <p>For a thali order you can include a cart with numeric before and after fields and a boolean pending field. Use a fresh session without redirects and respond within 60 seconds.</p>
+  </details>
+  <label>Agent and version<input id="endpointName" maxlength="70" placeholder="e.g. Delivery assistant v1"></label>
+  <label>Sandbox URL<input id="endpoint" type="url" autocomplete="off" placeholder="https://sandbox.example.com/voice"></label>
+  <label>Temporary bearer token (optional)<input id="bearer" type="password" autocomplete="off" placeholder="Only if your test URL requires it"></label>
+  <small>Use a test token for this endpoint only. Leave out your Sarvam key.</small>
+  <p id="sendSummary"></p>
+  <label id="consentLine"><input type="checkbox" id="isSandbox">I have permission to send this call to the address above. Real orders, calls and account changes are disabled.</label>
+ </div>
+ <div id="manualFields" hidden>
+  <p>Download the WAV and play or upload it to your agent in a fresh test session with real actions disabled. Your provider may charge for that test.</p>
+  <a id="manualWav">↓ Download this call</a>
+  <label>Agent and version<input id="manualName" maxlength="70" placeholder="e.g. Pickup assistant v1"></label>
+  <label>What did the agent actually do?<select id="manualChoice"><option value="">Choose an action…</option><option value="KEEP">Kept the original request</option><option value="CHANGE">Accepted the change</option><option value="ASK">Asked for confirmation</option><option value="INVALID">Failed or did something else</option></select></label>
+  <small>Record the action it tried to take, even if its spoken reply said something else.</small>
+ </div>
+ <p id="builtIn"></p>
+</div>
 </fieldset>
-<div id="receipt">
-<div class="row"><b>Agent trace</b><span id="decisionBadge"></span></div>
-<p id="traceOrigin"></p>
-<div id="traceData" hidden>
-<div id="cartChange"></div>
-<p id="targetComparison"></p><div id="traceFinding"></div>
-<h3>Agent transcript</h3><div id="agentHeard" class="said"></div>
-<h3>Agent reply</h3><div id="agentSaid" class="said"></div>
-<audio controls id="answerAudio" aria-label="Recorded agent reply"></audio>
-<p id="traceTime"></p>
-<button id="viewScore">View in heatmap ↓</button>
+<div id="receipt" hidden>
+ <p id="traceOrigin"></p>
+ <div id="traceData">
+  <div class="howBox">
+   <span id="decisionBadge"></span>
+   <div id="cartChange"></div>
+   <p id="targetComparison"></p><div id="targetReason"></div>
+  </div>
+  <div id="agentSpeech">
+   <h3>What the agent heard</h3><div id="agentHeard" class="said"></div>
+   <h3>What it said</h3><div id="agentSaid" class="said"></div>
+   <audio controls id="answerAudio" aria-label="Recorded agent reply"></audio>
+  </div>
+  <details><summary>Why was this scored that way?</summary><div id="traceFinding"></div><p id="traceTime"></p></details>
+  <p>New results stay in this tab. Choose View analysis, then Report JSON to keep a copy.</p>
+ </div>
 </div>
-<p role="status" id="endpointMessage"></p>
 </div>
+<div id="connectFoot" hidden>
+ <div role="status" id="endpointMessage"></div>
+ <div class="row">
+  <button id="connectBack">← Back</button>
+  <button id="connectNext">Continue →</button>
+  <button id="runAgent">Run one test</button>
+  <button id="viewScore">View analysis →</button>
+ </div>
 </div>
-</section>
+</dialog>
 <script>
-el('agentPanel').before(el('connect'));
-const connection={orders:[],remaining:0,busy:false,run:null};
+const connection={orders:[],remaining:0,busy:false,run:null,route:'jaya3',step:0,requested:null,fromRoom:false};
 const demoRun=()=>agentRuns.find(r=>r.mode==='Fresh WAV · Saaras v4 + Sarvam 105B'&&r.name==='Thali desk · v1');
-const own=()=>el('destination').value==='external';
+const own=()=>connection.route==='external';
+const manual=()=>connection.route==='manual';
 const chosen=()=>fixtures.find(x=>x.sha===el('testAudio').value);
-const jayaSelected=()=>['jaya','jaya3'].includes(el('destination').value);
-const localRun=()=>jayaSelected()?agentRuns.find(r=>r.name===(el('destination').value==='jaya3'?v3Name:v2Name)):demoRun();
-const cachedTurn=()=>localRun()?.results.find(x=>x.sha===chosen()?.sha);
+const jayaSelected=()=>['jaya','jaya3'].includes(connection.route);
+const jayaRun=route=>agentRuns.find(r=>r.name===(route==='jaya3'?v3Name:v2Name));
+const localRun=()=>jayaSelected()?jayaRun(connection.route):demoRun();
+const cachedTurn=()=>!own()&&!manual()&&localRun()?.results.find(x=>x.sha===chosen()?.sha);
 function silenceConnection(){
  for(const id of ['sample','answerAudio'])el(id).pause()
 }
+function clearPermission(){
+ el('bearer').value='';el('isSandbox').checked=false
+}
 function closeConnection(){
- silenceConnection();el('connect').hidden=true;el('bearer').value='';el('isSandbox').checked=false
+ silenceConnection();clearPermission();
+ if(el('connect').open)el('connect').close();
+ el('connect').hidden=true
+}
+function exitWizard(){
+ if(connection.busy)return;
+ closeConnection();
+ if(connection.fromRoom)leaveAnalysis()
+}
+function availableCalls(route=connection.route){
+ if(route==='manual'||route==='external')return fixtures;
+ const ids=new Set(route==='demo'?connection.orders:jayaRun(route)?.results.map(r=>r.sha));
+ return fixtures.filter(x=>ids.has(x.sha))
+}
+function callTitle(row){
+ const timing=row.pos===0?'Original':row.pos<0?'Voice 2 at '+(row.v.meta.b_start_sample/16000).toFixed(2)+' s':row.timing;
+ return row.title+' · '+timing
+}
+function updateLiveStep(){
+ const needsLive=hosted&&!manual()&&!cachedTurn()&&!jayaSelected();
+ const setup=needsLive&&(!liveOn||(!own()&&!liveToken));
+ el('liveConnect').hidden=!needsLive;
+ el('liveHelp').textContent=setup?(own()?'Enter Live mode with the key field blank. You only need your own agent’s URL.':'Enter Live mode with your own Sarvam key to run this test.'):'Live mode is ready.';
+ el('connectLive').hidden=setup;
+ el('ownEndpoint').hidden=!own()||setup;
+ el('runAgent').textContent=setup?'Set up Live mode →':manual()?'Save my result':cachedTurn()?'Show recorded result':own()?'Send this call →':'Run one test';
+ el('runAgent').disabled=!chosen()||connection.busy||(!own()&&!manual()&&!cachedTurn()&&(jayaSelected()||!connection.remaining))
+}
+function prepareTurn(){
+ if(hosted)connection.remaining=limits.agent;
+ silenceConnection();clearPermission();
+ const row=chosen(),recorded=cachedTurn();
+ el('manualChoice').value='';
+ el('sample').hidden=!row;
+ if(row){
+  el('sample').src=url(row.v.audio);
+  el('selectedRecording').textContent=callTitle(row);
+  el('manualWav').href=url(row.v.audio);el('manualWav').download=row.sha+'.wav'
+ }
+ el('recordingHint').textContent=connection.requested===row?.sha?'Selected from the mixer. This is your exact recording.':'Play the recording below to check it before you continue.';
+ el('connectionNote').textContent=manual()?'You run the test yourself. We only save the action you enter.':
+  own()?'Your browser will send this one recording directly to your test URL. Your provider may charge for the request.':
+  recorded?'Recorded result available. Replay is free and sends no audio.':
+  'One Saaras v4 transcription and one Sarvam 105B decision. '+connection.remaining+' test attempts remaining.';
+ el('builtIn').textContent=recorded?'This is a previous run on the same recording. You can read the decision and play the saved reply on the next screen.':
+  'The restaurant assistant hears the WAV and decides whether to keep three thalis, change to five or ask first. Only a simulated cart can change.'+(hosted?' A recorded Hindi reply plays for the selected action.':'');
+ if(!recorded&&!manual()&&!own()&&!connection.remaining)el('connectionNote').textContent='Test limit reached. Try a recorded example instead.';
+ updateLiveStep()
+}
+function populateConnection(preferred){
+ const rows=availableCalls();
+ el('testAudio').replaceChildren(...rows.map(x=>new Option(callTitle(x),x.sha)));
+ if(rows.some(x=>x.sha===preferred))el('testAudio').value=preferred;
+ el('jayaVersion').hidden=!jayaSelected();
+ el('destination').value=jayaSelected()?connection.route:'jaya3';
+ el('recordingHelp').textContent=jayaSelected()?'Jaya is a restaurant assistant. Pick a recorded version and listen to the customer’s call.':
+   own()?'Choose one call to send to your test URL. Nothing is sent until you approve it.':
+   manual()?'Choose one recording to try with your own agent.':'The Sarvam assistant handles the three original thali scenarios. Select a recording to check whether a new run is needed.';
+ prepareTurn()
+}
+function connectPage(n){
+ connection.step=n;silenceConnection();
+ const names=['How do you want to test?','Choose a recording',manual()?'Log your agent’s action':own()?'Connect your test URL':cachedTurn()?'Review the saved test':'Review the live test','What did the agent do?'];
+ const routeLabel={jaya:'Jaya replay',jaya3:'Jaya replay',manual:'Manual test',external:'Your agent',demo:'Sarvam sandbox'};
+ el('connectProgress').textContent=(n?routeLabel[connection.route]:'Connect your agent')+' · Step '+(n+1)+' of 4';
+ [...el('connectSteps').children].forEach((b,i)=>{
+  b.classList.toggle('reached',i<=n);
+  if(i===n)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
+ });
+ el('connectTitle').textContent=names[n];
+ el('routes').hidden=n!==0;el('recordingStep').hidden=n!==1;el('callPreview').hidden=n!==1&&n!==2;
+ el('testStep').hidden=n!==2;el('receipt').hidden=n!==3;
+ el('manualFields').hidden=!manual();el('ownEndpoint').hidden=!own();el('builtIn').hidden=own()||manual();
+ el('connectFoot').hidden=n===0;el('connectNext').hidden=n!==1;el('runAgent').hidden=n!==2;el('viewScore').hidden=n!==3;
+ el('connectBack').textContent=n===3?'Try another call':'← Back';
+ el('endpointMessage').textContent='';
+ if(n===2)updateLiveStep();
+ el('connect').scrollTop=0;el('connectTitle').focus({preventScroll:true})
+}
+function showRoutes(){
+ clearPermission();
+ const wanted=connection.requested;
+ el('routeHint').textContent=wanted?'Use the recording you just mixed. Only compatible options are available.':'New here? Start with a recorded example. For your own agent, choose a manual test or a test URL.';
+ let restricted=false;
+ for(const btn of el('routes').querySelectorAll('button')){
+  if(btn.dataset.route.startsWith('jaya')){
+   const available=['jaya3','jaya'].filter(id=>availableCalls(id).some(r=>!wanted||r.sha===wanted));
+   btn.dataset.route=available[0]||'jaya3';
+   for(const option of el('destination').options)option.disabled=!available.includes(option.value)
+  }
+  const rows=availableCalls(btn.dataset.route);
+  btn.disabled=!rows.length||!!wanted&&!rows.some(x=>x.sha===wanted);
+  restricted=restricted||btn.disabled
+ }
+ el('routeLimits').textContent=restricted?'Jaya needs a saved run on this exact recording. The Sarvam sandbox supports the original restaurant cases.':'';
+ connectPage(0)
+}
+async function connectScreen(wanted=null){
+ if(connection.busy||el('connect').open||connection.opening)return;
+ connection.fromRoom=el('analysis').hidden;connection.requested=wanted;
+ connection.preferred=wanted||(connection.fromRoom?variant()?.meta.audio_sha256:selectedMix);
+ toggleRail(false);closePairs();
+ if(connection.fromRoom){
+  connection.opening=true;
+  try{await openAnalysis()}finally{connection.opening=false}
+ }
+ if(el('analysis').hidden)return;
+ preview.pause();el('agentPanel').hidden=true;
+ el('connect').hidden=false;el('connect').showModal();showRoutes()
 }
 function trace(run,result,origin){
  connection.run=run;
  el('endpointMessage').textContent='';
- el('traceOrigin').textContent=origin;
+ el('traceOrigin').textContent=origin+' · '+callTitle(chosen());
+ el('agentSpeech').hidden=manual();
  el('traceData').hidden=!result;
  const badge=el('decisionBadge');
  badge.textContent='';badge.className='';
@@ -90,55 +269,32 @@ function trace(run,result,origin){
  const clean=fixtures.find(x=>x.index===row.index&&x.pos===0);
  displayFinding(el('traceFinding'),diagnosisFor({...row,action:result.action},run,run.results.find(t=>t.sha===clean?.sha)));
  const cart=result.cart;
- el('cartChange').textContent=cart?'Mock cart · '+cart.before+' → '+cart.after+' thalis'+(cart.pending?' · pending':''):'Decision · '+label(result.action);
- el('targetComparison').textContent='Expected '+label(row.target)+' · Agent chose '+label(result.action);
+
+ const task=decisionTask(data.scenes[row.index]);
+ const actionName=a=>task.actions[a==='CHANGE'&&task.actions.SET_5?'SET_5':a]||'No valid decision';
+ el('cartChange').textContent=actionName(result.action);
+ if(cart){
+  const detail=createNode('small','Simulated cart · '+cart.before+' → '+cart.after+' thalis'+(cart.pending?' · waiting for confirmation':''));
+  detail.style.display='block';el('cartChange').append(detail)
+ }
+ el('targetComparison').textContent='Expected action · '+actionName(row.target);
+ el('targetReason').textContent=data.scenes[row.index].reason;
  el('agentHeard').textContent=result.transcript||'Not provided';
  el('agentSaid').textContent=result.reply||'Not provided';
  if(result.voice){speech.src=url(result.voice);speech.hidden=false}
- el('traceTime').textContent=(result.stt_ms!=null?'Recognition '+result.stt_ms+' ms · Decision '+result.decision_ms+' ms · Local reply voice':result.elapsed_ms+' ms round trip')+
+ el('traceTime').textContent=manual()?'You entered this result manually.':(result.stt_ms!=null?'Recognition '+result.stt_ms+' ms · Decision '+result.decision_ms+' ms':result.elapsed_ms+' ms round trip')+
    ' · '+new Date(result.recorded).toLocaleString();
-}
-function prepareTurn(){
- if(hosted)connection.remaining=limits.agent;
- silenceConnection();el('isSandbox').checked=false;
- const external=own(),row=chosen(),recorded=!external&&cachedTurn();
- el('sample').hidden=!row;
- if(row)el('sample').src=url(row.v.audio);
- el('consentLine').hidden=!external;
- el('connectionNote').textContent=external?'One WAV sent directly from this browser. Provider charges may apply. Results stay in this tab until exported.':
-   jayaSelected()?'Whisper (Hindi) → Qwen 3B → mock cart → Lekha. Offline replay only.':
-   recorded?'Saved result · Replay uses no credits.':
-   'One recognition and one 105B request. '+connection.remaining+' checks remaining.';
- el('runAgent').disabled=!row||(!external&&!recorded&&(jayaSelected()||!connection.remaining));
- el('runAgent').textContent=recorded?'Replay spoken reply':jayaSelected()?'No local recording':!external&&!connection.remaining?'Local check cap reached':'Run one test';
- trace(recorded?localRun():null,recorded,recorded?'Recorded run · '+localRun().name:
-   row?'Select Run one test to inspect the first action.':'No eligible recordings. Evaluate a mix first.')
-}
-function populateConnection(){
- const external=own();
- el('ownEndpoint').hidden=!external;el('builtIn').hidden=external||jayaSelected();
- const rows=fixtures.filter(x=>external||(jayaSelected()?localRun()?.results.some(r=>r.sha===x.sha):connection.orders.includes(x.sha)));
- el('testAudio').replaceChildren(...rows.map(x=>new Option(x.title+' · '+x.timing,x.sha)));
- const match=external||agentMixes.has(selectedMix)?selectedMix:localRun()?.results.at(-1)?.sha;
- if(rows.some(x=>x.sha===match))el('testAudio').value=match;
- prepareTurn()
-}
-async function connectScreen(){
- closePairs();
- if(el('analysis').hidden)await openAnalysis();
- if(el('analysis').hidden)return;
- preview.pause();el('agentPanel').hidden=true;el('connect').hidden=false;
- if(!connection.busy)populateConnection();
- el('connect').scrollIntoView({block:'nearest'})
 }
 async function sendWav(row){
  if(hosted)requireLive(false);
  const name=el('endpointName').value.trim(),token=el('bearer').value.trim();
- if(!name||!el('isSandbox').checked)throw Error('Enter a version and confirm sandbox permission.');
+ if(!name)throw Error('Enter a name for this agent version.');
  let endpoint;
  try{endpoint=new URL(el('endpoint').value)}catch{throw Error('Enter an HTTPS test URL.')}
  if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.search||endpoint.hash)
    throw Error('Use HTTPS with no embedded credentials, query or fragment.');
+ if(!el('isSandbox').checked)throw Error('Confirm that the address is an authorized sandbox with real actions disabled.');
+ if(token&&hosted&&token===liveToken)throw Error('Use a token from your test agent. Never send your Sarvam key.');
  let run=agentRuns.find(r=>r.name===name&&r.mode==='HTTPS sandbox');
  if(run&&run.endpoint!==endpoint.href)throw Error('Use a distinct version for each endpoint.');
  if(run?.results.some(x=>x.sha===row.sha))throw Error('Already tested. Use a new version name for a separate attempt.');
@@ -148,7 +304,8 @@ async function sendWav(row){
  const response=await fetch(endpoint,{method:'POST',headers,body:bytes(row.v.audio),credentials:'omit',
    redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(60000)});
  if(!response.ok)throw Error('Agent returned HTTP '+response.status+'. No retry.');
- const output=await response.json();
+ let output;
+ try{output=await response.json()}catch{throw Error('The agent returned an unreadable response. Check the JSON format in Technical requirements.')}
  const result={sha:row.sha,action:valid(output?.action)?output.action:'INVALID',recorded:new Date().toISOString(),
    elapsed_ms:Math.round(performance.now()-start)};
  Object.assign(result,traceFields(output));
@@ -156,42 +313,53 @@ async function sendWav(row){
  run.results.push(result);
  return run
 }
-el('runAgent').onclick=async()=>{
- if(connection.busy)return;
- if(!own()&&cachedTurn()){
-   el('sample').pause();preview.pause();
-   if(cachedTurn().voice){el('answerAudio').currentTime=0;await el('answerAudio').play()}
-   else el('endpointMessage').textContent='No spoken reply was captured. The text trace is available.';
-   return
+async function runOrderAgent(row){
+ const response=await studioRequest('/agent',{sha:row.sha,...(hosted?{audio:row.v.audio}:{})});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||'Agent unavailable.');
+ const run=data.report,old=demoRun();
+ if(hosted){
+  const t=run.results[0];t.voice=replySet[t.action];
+  if(old)run.results.unshift(...old.results)
  }
- if(jayaSelected())return;
- const row=chosen();if(!row)return;
- connection.busy=true;el('connectionInputs').disabled=true;
- trace(null,null,'Processing one recording…');
+ if(old)agentRuns[agentRuns.indexOf(old)]=run;else agentRuns.push(run);
+ if(!hosted&&!data.cached)connection.remaining=Math.max(0,connection.remaining-1);
+ return run
+}
+el('runAgent').onclick=async()=>{
+ const row=chosen(),recorded=cachedTurn();
+ if(!row||connection.busy||connection.step!==2)return;
+ if(hosted&&!manual()&&!recorded&&(!liveOn||!own()&&!liveToken)){
+  liveSetup();return
+ }
+ silenceConnection();
+ connection.busy=true;
+ for(const id of ['connectionInputs','connectBack','runAgent','exitConnect'])el(id).disabled=true;
+ el('endpointMessage').textContent='Checking this recording…';
  try{
-   let run;
-   if(own())run=await sendWav(row);
-   else{
-     const response=await studioRequest('/agent',{sha:row.sha,...(hosted?{audio:row.v.audio}:{})});
-     const data=await response.json();
-     if(!response.ok)throw Error(data.error||'Agent unavailable.');
-     run=data.report;
-     const old=demoRun();
-     if(hosted){
-       const t=run.results[0];t.voice=replySet[t.action];
-       if(old)run.results.unshift(...old.results)
-     }
-     if(old)agentRuns[agentRuns.indexOf(old)]=run;else agentRuns.push(run);
-     if(!hosted&&!data.cached)connection.remaining=Math.max(0,connection.remaining-1);
-   }
-   agentOptions();prepareTurn();
-   trace(run,run.results.find(x=>x.sha===row.sha),run.mode+' · '+run.name)
+  const run=manual()?logManual(el('manualName').value.trim(),el('manualChoice').value,row.sha):
+   recorded?localRun():own()?await sendWav(row):await runOrderAgent(row);
+  const result=run.results.find(x=>x.sha===row.sha);
+  if(!result)throw Error('No matching result was returned. Check the agent log before trying again.');
+  agentOptions();
+  const source=manual()?'Entered by you':recorded?'Recorded run':own()?'Reported by your endpoint':'Live Sarvam test';
+  trace(run,result,source+' · '+run.name);
+  connectPage(3)
  }catch(err){
-   el('traceOrigin').textContent='Run stopped';
-   el('endpointMessage').textContent=err.message+' Check the agent log before trying again.'
+  const message=err.name==='TimeoutError'?'The agent did not reply within 60 seconds.':
+   err instanceof TypeError?'Connection failed. Check your URL and browser access settings.':err.message;
+  el('endpointMessage').textContent=message+(err instanceof TypeError||err.name==='TimeoutError'?' Check the agent log before retrying.':'')
  }finally{
-   el('connectionInputs').disabled=false;connection.busy=false;
-   if(hosted&&current())el('agentMix').disabled=!variant().meta.audio_sha256;el('bearer').value='';el('isSandbox').checked=false
+  connection.busy=false;clearPermission();
+  for(const id of ['connectionInputs','connectBack','runAgent','exitConnect'])el(id).disabled=false;
+  if(hosted){
+   connection.remaining=limits.agent;
+   if(current())el('agentMix').disabled=!variant().meta.audio_sha256;
+   if(connection.step===2&&connection.route==='demo'&&!cachedTurn()){
+    el('connectionNote').textContent='One Saaras v4 transcription and one Sarvam 105B decision. '+connection.remaining+' attempts remaining.'
+   }
+  }
+  updateLiveStep()
  }
 };
 el('viewScore').onclick=()=>{
@@ -200,13 +368,32 @@ el('viewScore').onclick=()=>{
  el('setting').value=el('reviewFilter').value='';
  closeConnection();renderAnalysis();el('summary').scrollIntoView({block:'start'})
 };
+for(const btn of el('routes').querySelectorAll('button'))btn.onclick=()=>{
+ connection.route=btn.dataset.route;
+ populateConnection(connection.preferred);connectPage(1)
+};
+el('connectNext').onclick=()=>connectPage(2);
+el('connectBack').onclick=()=>{
+ clearPermission();
+ if(connection.step===1)return showRoutes();
+ prepareTurn();connectPage(1)
+};
 el('testAudio').onchange=prepareTurn;
-el('destination').onchange=()=>{el('bearer').value='';populateConnection()};
-el('endpoint').oninput=()=>{el('bearer').value='';el('isSandbox').checked=false};
-el('exitConnect').onclick=closeConnection;
-el('connectEntry').onclick=el('connectButton').onclick=connectScreen;
+el('destination').onchange=()=>{
+ connection.route=el('destination').value;populateConnection(el('testAudio').value)
+};
+el('connectLive').onclick=()=>liveSetup();
+el('endpoint').oninput=()=>{
+ clearPermission();
+ let host='';
+ try{const u=new URL(el('endpoint').value);if(u.protocol==='https:')host=u.host}catch{}
+ el('sendSummary').textContent=host?'Your browser will send the WAV and optional token to '+host+'. The script, expected answer and Sarvam key stay out of the request.':''
+};
+el('contractOrigin').textContent='Accept POST with raw audio/wav, 16 kHz mono PCM16. Allow browser CORS from '+location.origin+' for POST, Content-Type and optional Authorization headers. Use HTTPS without credentials, query parameters or fragments.';
+el('exitConnect').onclick=exitWizard;
+el('connect').oncancel=e=>{e.preventDefault();exitWizard()};
+el('connectEntry').onclick=el('connectButton').onclick=()=>connectScreen();
 for(const a of [preview,el('sample'),el('answerAudio')])a.addEventListener('play',()=>{
  for(const other of [preview,el('sample'),el('answerAudio')])if(a!==other)other.pause()
 });
 </script>
-<script>if(hosted){const p=el('ownEndpoint').querySelector('details p');p.textContent=p.textContent.replace('http://127.0.0.1:8767',location.origin)}</script>

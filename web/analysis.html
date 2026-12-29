@@ -118,17 +118,21 @@ function selectAudio(){
  el('singleAction').value=''
 }
 el('singleMix').onchange=selectAudio;
+function logManual(name,action,sha){
+ if(!name||!sha||(!valid(action)&&action!=='INVALID'))throw Error('Choose a recording, enter an agent version and select the action it took.');
+ let run=agentRuns.find(x=>x.mode==='Manual log'&&x.name===name);
+ if(!run){run={name,mode:'Manual log',results:[]};agentRuns.push(run)}
+ if(run.results.some(x=>x.sha===sha))throw Error('Already logged. Use a new version name for another attempt.');
+ run.results.push({sha,action});agentOptions();return run
+}
 el('logAction').onclick=()=>{
- const name=el('singleName').value.trim(),action=el('singleAction').value,sha=el('singleMix').value;
- if(!name||!sha||!action){el('logStatus').textContent='Choose a mix and action, then enter the agent version.';return}
- let idx=agentRuns.findIndex(x=>x.mode==='Manual log'&&x.name===name);
- if(idx<0)idx=agentRuns.push({name,mode:'Manual log',results:[]})-1;
- const run=agentRuns[idx];
- if(run.results.some(x=>x.sha===sha)){el('logStatus').textContent='Already logged. Use a new version name for another attempt.';return}
- run.results.push({sha,action});agentOptions();selectedMix=sha;
- el('policy').value='run'+idx;el('setting').value=el('reviewFilter').value='';
- el('logStatus').textContent=name+' · '+run.results.length+' recorded in this tab. Export a report before leaving.';
- renderAnalysis()
+ try{
+  const run=logManual(el('singleName').value.trim(),el('singleAction').value,el('singleMix').value);
+  selectedMix=el('singleMix').value;
+  el('policy').value='run'+agentRuns.indexOf(run);el('setting').value=el('reviewFilter').value='';
+  el('logStatus').textContent=run.name+' · '+run.results.length+' recorded in this tab. Export a report before leaving.';
+  renderAnalysis()
+ }catch(e){el('logStatus').textContent=e.message}
 };
 const normalize=a=>a==='SET_5'?'CHANGE':a;
 const valid=a=>['KEEP','CHANGE','ASK'].includes(a);

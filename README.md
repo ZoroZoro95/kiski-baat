@@ -186,7 +186,18 @@ Running `python -m runner.agents` without an adapter evaluates local rules again
 
 ## Connect your agent
 
-Start the studio and visit [Connect your agent](http://127.0.0.1:8767/#connect). The local studio needs evaluated recordings. Choose a recording and listen before running a single test. **View in heatmap** compares the action with the expected decision on that exact WAV. Untested recordings stay unscored.
+[Open the four-step wizard](https://kiski-baat.vercel.app/#connect). Choose a test method, preview the recording, run or log one test, then compare the action with the target. Use **Test this mix on an agent** in the mixer to start with your exact edit. The wizard disables methods that cannot handle it.
+
+| Method | What happens |
+| --- | --- |
+| Recorded example | Replay Jaya v2 or v3 for free. No audio leaves the browser. |
+| Test by hand | Download the WAV and run it in a safe test environment. Enter what your agent did. No API connection is needed. |
+| Your HTTPS agent | Enter Live mode with the Sarvam key field blank. Confirm the sandbox address and permission before sending one WAV. Your provider may charge for the test. |
+| Sarvam order assistant | Replay a saved result for free or use your own key for a confirmed transcription and decision. Only the mock cart changes. |
+
+**View analysis** opens the selected result in the dashboard. Export Report JSON before leaving to keep new results.
+
+Start the studio and visit [Connect your agent](http://127.0.0.1:8767/#connect). The local studio needs evaluated recordings. Choose a recording and listen before running a single test. **View analysis** compares the action with the expected decision on that exact WAV. Untested recordings stay unscored.
 
 **Thali desk** is a single-turn demo for the three controlled restaurant cases. On a cache miss it sends the original WAV for fresh Saaras v4 recognition, then passes the unlabeled transcript to Sarvam 105B. Only a local mock cart can change. An allowlisted action selects a fixed Hindi reply, synthesized with macOS Lekha when available. The UI shows recognition and decision timings separately from speech synthesis. A new trial consumes one studio check, shared with custom evaluations. Replays use the private report under .local/agents. The recognition trace may differ from the dashboard's earlier speaker-labeled reference.
 

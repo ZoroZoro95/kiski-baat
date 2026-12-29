@@ -692,12 +692,7 @@ el('agentMix').onclick=async()=>{
  agentMixes.set(sha,{s,v});
  if(!s.draft&&!connection.orders.includes(sha))connection.orders.push(sha);
  selectedMix=sha;
- el('destination').value=s.draft?'external':'demo';
- el('bearer').value='';
- await connectScreen();
- if(el('testAudio').value!==sha){
-   el('testAudio').value=sha;prepareTurn()
- }
+ await connectScreen(sha)
 };
 el('testMix').onclick=async()=>{
  const v=variant(),m=v.meta,s=current();
