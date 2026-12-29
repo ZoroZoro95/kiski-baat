@@ -13,6 +13,8 @@ body:has(#tour[open]){overflow:hidden}
 #tourTitle{font-size:19px;line-height:1.25;outline:none;margin:5px 0}
 #tourCard p{margin:6px 0 13px;font-size:14px;line-height:1.45;color:#575469}
 #tourBack,#tourNext{padding:7px 11px}
+#tourPreviewControl{padding:10px 12px;margin:10px 0 14px;border:2px solid #bfa4ff;border-radius:9px;background:#f6f2ff;color:#4e3098;font-weight:650}
+#tourWithoutFile{margin:0 0 10px;color:#5435bd}
 #tourNext{background:#6040cf;border-color:#6040cf;color:white;margin-left:auto}
 details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid #e1dafb;border-radius:10px;color:#432996}
 .walk ol{margin:10px 0 0;padding-left:20px;color:#38354c;font-size:14px;line-height:1.5}
@@ -26,7 +28,9 @@ details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid
  <div id="tourCard">
   <div class="row"><span id="tourProgress" class="tourProgress"></span><button id="tourExit">Skip tour</button></div>
   <h2 id="tourTitle" tabindex="-1"></h2>
+  <div id="tourPreviewControl" hidden></div>
   <p id="tourText"></p>
+  <button id="tourWithoutFile" hidden>Continue without a recording</button>
   <div class="row"><button id="tourBack">Back</button><button id="tourNext">Next →</button></div>
  </div>
 </dialog>
@@ -76,14 +80,38 @@ if(hosted){
  };
  const nextAfter={ 'recording-added':'test', 'connect-opened':'method', 'test-saved':'results',
   'results-opened':'fix', 'retest-opened':'version', 'comparison-saved':'compare' };
- let step,waiting=null,frame=0;
+ const previewSteps=[
+  {key:'test',control:'Test this recording',text:'After adding a recording, this button opens the test wizard.'},
+  {key:'method',control:'Test my agent by hand · Send audio to my agent',
+   text:'Download the WAV and log the action yourself, or send it to your agent’s HTTPS test URL.'},
+  {key:'results',control:'See what to fix',
+   text:'After a failed test, open the result to compare the expected action with what the agent did.'},
+  {key:'fix',control:'What the evidence shows',
+   text:'Use the evidence to decide what to change in your agent. For example, if it accepts changes from the wrong person, require the caller’s confirmation before acting.'},
+  {key:'retest',control:'Retest the same recording',
+   text:'Open the retest after making the change in your own agent. The studio keeps the original WAV selected.'},
+  {key:'version',control:'Agent and version',
+   text:'Give the revised agent a new version name. Then run or log its response to the same recording.'},
+  {key:'compare',control:'Same recording, before and after',
+   text:'Compare the two actions with the expected action to see whether your change fixed the failure.'}
+ ];
+ let step,waiting=null,frame=0,previewIndex=-1;
  const watchTarget=new ResizeObserver(()=>schedule());
  function rect(node,x,y,width,height){
   Object.assign(node.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'})
  }
  function position(){
   if(!tour.open)return;
-  const w=tour.clientWidth,h=tour.clientHeight,r=document.querySelector(step.target).getBoundingClientRect();
+  const w=tour.clientWidth,h=tour.clientHeight;
+  if(previewIndex>=0){
+   rect(shades[0],0,0,w,h);
+   for(const shade of shades.slice(1))rect(shade,0,0,0,0);
+   card.style.maxHeight=Math.max(80,h-24)+'px';
+   card.style.left=Math.max(0,(w-card.offsetWidth)/2)+'px';
+   card.style.top=Math.max(0,(h-card.offsetHeight)/2)+'px';
+   return;
+  }
+  const r=document.querySelector(step.target).getBoundingClientRect();
   const clip=(n,max)=>Math.min(max,Math.max(0,n));
   const l=clip(r.left-5,w),t=clip(r.top-5,h),rr=clip(r.right+5,w),b=clip(r.bottom+5,h);
   rect(shades[0],0,0,w,t);
@@ -106,7 +134,10 @@ if(hosted){
  function showStep(key){
   const next=steps[key],target=document.querySelector(next.target);
   if(!target?.getClientRects().length){exitTour();return}
-  step=next;
+  previewIndex=-1;step=next;
+  spot.hidden=false;
+  el('tourPreviewControl').hidden=true;
+  el('tourWithoutFile').hidden=key!=='details';
   if(!tour.open)tour.showModal();
   el('tourProgress').textContent='Step '+step.number+' of '+Object.keys(steps).length;
   el('tourTitle').textContent=step.title;
@@ -125,24 +156,50 @@ if(hosted){
   el('tourTitle').focus({preventScroll:true});
   position();schedule()
  }
+ function showPreview(index){
+  const page=previewSteps[index];
+  previewIndex=index;
+  step=steps[page.key];
+  watchTarget.disconnect();
+  if(!tour.open)tour.showModal();
+  spot.hidden=true;
+  el('tourWithoutFile').hidden=true;
+  el('tourPreviewControl').hidden=false;
+  el('tourPreviewControl').textContent=page.control;
+  el('tourProgress').textContent='Preview · Step '+step.number+' of '+Object.keys(steps).length;
+  el('tourTitle').textContent=step.title;
+  el('tourText').textContent=page.text;
+  el('tourBack').hidden=false;
+  el('tourNext').textContent=index===previewSteps.length-1?'Finish':'Next →';
+  card.scrollTop=0;
+  el('tourTitle').focus({preventScroll:true});
+  position()
+ }
+ function previewTour(){
+  waiting=null;
+  if(el('importAudio').open)el('importAudio').close();
+  showPreview(0)
+ }
  function closeSpotlight(){
   watchTarget.disconnect();
   if(tour.open)tour.close()
  }
  function pauseFor(event,action){
   waiting=event;
+  el('previewFromImport').hidden=event!=='recording-added';
   closeSpotlight();
   if(action)action();
  }
  function exitTour(){
-  waiting=null;
+  waiting=null;el('previewFromImport').hidden=true;
   closeSpotlight();
   if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search+'#studio')
  }
  workspaceTourEvent=event=>{
-  if(event==='stop'){waiting=null;return}
+  if(event==='stop'){waiting=null;el('previewFromImport').hidden=true;return}
+  if(event==='preview'&&waiting==='recording-added'){previewTour();return}
   if(waiting!==event)return;
-  waiting=null;
+  waiting=null;el('previewFromImport').hidden=true;
   showStep(nextAfter[event])
  };
  startSpotlightTour=(firstVisit=false)=>{
@@ -160,8 +217,17 @@ if(hosted){
   showStep(current()?'test':'add')
  };
  toggle.onclick=()=>startSpotlightTour();
- el('tourNext').onclick=()=>step.action();
- el('tourBack').onclick=()=>showStep(step.back);
+ el('tourNext').onclick=()=>{
+  if(previewIndex<0){step.action();return}
+  if(previewIndex===previewSteps.length-1)exitTour();
+  else showPreview(previewIndex+1)
+ };
+ el('tourBack').onclick=()=>{
+  if(previewIndex>0){showPreview(previewIndex-1);return}
+  if(previewIndex===0){steps.add.action();return}
+  showStep(step.back)
+ };
+ el('tourWithoutFile').onclick=previewTour;
  el('tourExit').onclick=exitTour;
  tour.oncancel=e=>{e.preventDefault();exitTour()};
  window.addEventListener('resize',schedule);

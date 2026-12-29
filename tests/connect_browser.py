@@ -1,4 +1,4 @@
-"""Smoke-test importing a call and comparing two user-entered agent versions."""
+"""Smoke-test the upload and repair workflow with and without the guided tour."""
 import io
 import sys
 import wave
@@ -107,10 +107,44 @@ def check_workspace(browser, base, width, guided=False):
     print(f"Passed upload, manual test, and same-recording retest at {width}px")
 
 
+def check_preview(browser, base, skip_from_form):
+    page = browser.new_page(viewport={"width": 320, "height": 568})
+    page.set_default_timeout(12000)
+    posts, errors = [], []
+    page.on("request", lambda request: posts.append(request.url) if request.method == "POST" else None)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(base + "/#tour", timeout=45000)
+    page.click("#tourNext")
+    if skip_from_form:
+        page.click("#tourNext")
+        page.click("#previewFromImport")
+    else:
+        page.click("#tourWithoutFile")
+
+    for step in range(3, 10):
+        page.wait_for_selector(f'#tourProgress:text-is("Preview · Step {step} of 9")')
+        assert page.is_visible("#tourPreviewControl")
+        assert not page.is_visible("#importAudio")
+        assert not page.is_visible("#connect")
+        assert page.evaluate("data.scenes.length === 0 && agentRuns.length === 0")
+        if step == 4:
+            page.click("#tourBack")
+            assert "Step 3 of 9" in page.inner_text("#tourProgress")
+            page.click("#tourNext")
+        page.click("#tourNext")
+    assert not page.is_visible("#tour")
+    assert page.is_visible("#workspaceStart")
+    assert not posts and not errors, (posts, errors)
+    page.close()
+    print("Passed the entire tour without a recording", "(from form)" if skip_from_form else "")
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         for width in (375, 1280):
             check_workspace(browser, sys.argv[1].rstrip("/"), width)
         check_workspace(browser, sys.argv[1].rstrip("/"), 320, guided=True)
+        check_preview(browser, sys.argv[1].rstrip("/"), skip_from_form=False)
+        check_preview(browser, sys.argv[1].rstrip("/"), skip_from_form=True)
         browser.close()

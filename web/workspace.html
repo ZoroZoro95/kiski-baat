@@ -65,6 +65,7 @@
   <label>Why is this correct?<textarea id="uploadReason" maxlength="240" rows="2" placeholder="e.g. The caller never gave the other speaker permission." required></textarea></label>
   <div id="audioStatus" role="status"></div>
   <button id="addFile" type="submit">Add recording</button>
+  <button id="previewFromImport" type="button" hidden>Continue tour without a recording</button>
  </form>
 </dialog>
 <script>
@@ -158,6 +159,7 @@ function setupWorkspace(){
  el('workspaceLive').onclick=liveSetup;
  el('compareRuns').onclick=openPairs;
  el('emptyImport').onclick=el('importFromMenu').onclick=()=>el('importAudio').showModal();
+ el('previewFromImport').onclick=()=>workspaceTourEvent('preview');
  el('cancelImport').onclick=()=>{
   if(el('addFile').disabled)return;
   workspaceTourEvent('stop');
@@ -167,7 +169,7 @@ function setupWorkspace(){
   event.preventDefault();
   const name=el('uploadName').value.trim(),reason=el('uploadReason').value.trim(),target=el('uploadTarget').value;
   if(!name||!reason){el('audioStatus').textContent='Enter a name and explain the expected action.';return}
-  el('addFile').disabled=true;el('audioStatus').textContent='Preparing recording…';
+  el('addFile').disabled=el('previewFromImport').disabled=true;el('audioStatus').textContent='Preparing recording…';
   try{
    const {sha,audio,length}=await prepareRecording(el('sourceAudio').files[0]);
    if(data.scenes.some(s=>s.id===sha))throw Error('This exact recording is already in My calls.');
@@ -180,7 +182,7 @@ function setupWorkspace(){
    el('importAudio').close();chooseScene(data.scenes.length-1);
    el('agentMix').focus();workspaceTourEvent('recording-added')
   }catch(e){el('audioStatus').textContent=e.message}
-  finally{el('addFile').disabled=false;if(!el('importAudio').open)el('audioStatus').textContent=''}
+  finally{el('addFile').disabled=el('previewFromImport').disabled=false;if(!el('importAudio').open)el('audioStatus').textContent=''}
  };
  el('importAudio').addEventListener('cancel',e=>{
   if(el('addFile').disabled)e.preventDefault();
