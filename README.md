@@ -22,6 +22,18 @@ The experiment reuses one recording of the second voice across all three scenari
 
 To test your own agent, leave the key blank, enter Live and connect an authorized HTTPS sandbox that allows browser requests from `https://kiski-baat.vercel.app`. Use fictional data. Download new results before reloading. Switching to Demo clears the Sarvam key. The interface limits attempts per page to four drafts, three renders, four evaluations and four sandbox runs. Reloading resets these counters. Check your provider balance separately.
 
+### Create a scenario
+
+[Open the wizard](https://kiski-baat.vercel.app/#create) or choose **New scenario** in the case library.
+
+1. Start with an example, write your own dialogue, edit the current call, or use a paid AI draft.
+2. Name the call, choose two or three speakers and write three lines of Hindi or Hinglish.
+3. Choose a distinct voice for each person and an emotion for each line.
+4. Pick the correct action and explain why. The agent does not receive this answer.
+5. Review the call. Downloading the script is free. An exact library match opens the recording for free. Other hosted calls require Live mode and up to three Bulbul v4 Pro requests.
+
+You can resume the latest unfinished script in the same tab. Download it before reloading.
+
 ### Read a decision
 
 Select **See AI decision** below the mixer. Saaras v4 transcribes the audio. Sarvam 105B reads the transcript and speaker labels with different instructions. The panel compares those choices against the scenario’s expected action. Select an instruction to inspect the prompt and see how the same rule performed on the original script. For a connected agent’s own response, use **Test this mix on an agent**.
@@ -65,9 +77,9 @@ python -m runner.studio
 
 Open http://127.0.0.1:8767/ locally. The server also loads the three controlled scenarios if you built them with `python -m runner.scenarios --pro` using the current template.
 
-1. Select New scenario in the case library. Describe a fictional conflict in up to 500 characters. Draft sends one uncached request to Sarvam 105B. Editing an existing scene skips that request.
+1. Select **New scenario** and choose **Describe an idea to AI** to enter a fictional conflict in up to 500 characters. Draft sends one uncached request to Sarvam 105B. Editing an existing scene skips that request.
 2. Check who owns the request and correct the proposed target. Edit the Hindi or Hinglish lines, voices and emotions. Render sends up to three new Bulbul v4 Pro requests. Only changed speech inputs need new audio.
-3. Drag B, enter seconds or scrub playback. The gold cue marks the start of the context clip for custom scenes. Playback, mixing and downloads are local. Select **Evaluate this mix** to run a new custom check. Changing timing clears results unless the exact mix has been evaluated. Export your WAV and case JSON before leaving a custom position.
+3. Drag voice 2, enter seconds under **Precise timing & audio details**, or scrub playback. The gold cue marks the start of the context clip for custom scenes. Playback, mixing and downloads are local. Select **Evaluate this mix** to run a new custom check. Changing timing clears results unless the exact mix has been evaluated. Export your WAV and case JSON before leaving a custom position.
 
 Prompts and dialogue sent for generation must contain no personal information. The private .local/studio cache persists across restarts. The studio allows 12 draft attempts, 15 voice attempts and 15 custom checks total in that cache, including failures. These are request limits, not a rupee guarantee. Check Indus usage before resolving a failed .attempt marker. There are no automatic retries. Keep the server on loopback and keep the cache private.
 

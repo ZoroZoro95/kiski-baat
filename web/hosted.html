@@ -69,7 +69,6 @@ if(hosted){
  el('liveClose').onclick=()=>el('liveSetup').close();
  el('liveSetup').onclose=()=>{el('liveKey').value=''};
  window.addEventListener('pagehide',()=>setMode(false));
- el('creator').querySelector('#newFields').prepend(Object.assign(document.createElement('button'),{textContent:'Live settings',onclick:liveSetup}));
  el('builtIn').querySelector('p').textContent='Saaras v4 → Sarvam 105B → mock cart → recorded Hindi confirmation. Restaurant fixtures only.';
  setMode(false)
 }

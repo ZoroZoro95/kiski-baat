@@ -1,0 +1,284 @@
+<style>
+#creator{width:min(620px,96vw);max-height:94dvh;padding:0;overflow:auto}
+body:has(#creator[open]){overflow:hidden}
+#creator .wizardHead,#wizardMain,#wizardFoot{padding:18px 24px}
+#creator .wizardHead{background:#f7f6fe;border-bottom:1px solid #ece9f8}
+#creator .wizardHead b{font-size:14px;color:#514285}
+#wizardSteps{display:flex;gap:6px;margin-top:14px}
+#wizardSteps span{flex:1;font-size:12px;border-top:4px solid #e4e2ef;padding-top:6px;color:#676479}
+#wizardSteps .reached{color:#5430bc;border-color:#7954e5;font-weight:650}
+#creator h2{font-size:23px;line-height:1.25;letter-spacing:-.7px;outline:none}
+#creator label,#creator legend{font-size:14px;font-weight:600;color:#36374b;margin:12px 0 5px}
+#creator p{font-size:14px;margin:8px 0 14px}
+#creator input:not([type=radio]),#creator textarea,#creator select{display:block;min-width:0;width:100%;font-size:16px;padding:9px;margin-top:5px;background:white}
+#creator input[type=radio]{min-width:0;flex:none;width:17px;height:17px;accent-color:#6040cf}
+#creator .wizardOption{display:flex;align-items:center;gap:10px;text-align:left;width:100%;border:1px solid #dedfea;border-radius:12px;padding:12px;margin:8px 0;background:white;font-size:14px;cursor:pointer}
+#creator .wizardOption:hover,#creator .wizardOption:has(:checked){background:#f5f2ff;border-color:#926eef}
+#creator .wizardOption small{display:block;font-weight:400;font-size:13px;margin-top:3px}
+#creator .wizardOption span{flex:1}
+#creator .wizardOption em{font-size:12px;font-style:normal;color:#165e52;background:#e1f8ef;border-radius:20px;padding:3px 9px}
+#creator .wizardOption .paid{background:#fff1db;color:#7d470a}
+#creator .wizardBox{background:#f5f5fa;border-radius:12px;padding:12px 14px;margin:12px 0;overflow-wrap:anywhere}
+#creator .wizardBox p{margin:4px 0;color:#45485c}
+#creator .wizardBox label{margin-top:0}
+#creator .twoCols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#creator .twoCols>*{min-width:0}
+#creator #wizardFoot{position:sticky;bottom:0;background:white;z-index:1;border-top:1px solid var(--border);padding-block:14px}
+#creator #wizardNext,#creator #render,#creator #draft,#creator #useExample{background:var(--violet);color:white;padding:11px 15px;border:0}
+#wizardActions{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:8px}
+#wizardActions>div{margin-left:auto}
+#creator #msg:not(:empty){margin-bottom:10px;padding:9px;border-radius:8px;background:#fff1e3}
+#creator #allowance{display:block;margin:6px 0}
+#creator .wizardBox [lang=hi]{font-size:17px;margin:2px 0 10px}
+#creator #saveDraft{display:inline-block;font-size:13px;margin-top:8px}
+#creator #cost{font-size:14px;font-weight:600;color:#433478}
+#creator fieldset{margin:0;padding:0;border:0;min-width:0}
+#creator .wizardPick{margin:14px 0 0}
+@media(max-width:520px){
+ #creator .wizardHead,#wizardMain,#wizardFoot{padding:14px}
+ #creator .wizardOption{padding:10px;gap:7px}
+ #creator h2{font-size:21px}
+ #creator #wizardSteps span{font-size:11px}
+ #creator .twoCols{gap:7px}
+ #creator .twoCols select{padding:8px 3px}
+}
+</style>
+<dialog id="creator" aria-labelledby="editorTitle">
+ <div class="wizardHead">
+  <div class="row"><b id="wizardStep"></b><button id="close" aria-label="Close scenario wizard">×</button></div>
+  <div id="wizardSteps"><span>Start</span><span>Script</span><span>Voices</span><span>Answer</span><span>Review</span></div>
+ </div>
+ <div id="wizardMain">
+  <h2 id="editorTitle" tabindex="-1">How would you like to start?</h2>
+  <div id="newFields">
+   <p>Build a short call where someone interrupts. Use fictional details only.</p>
+   <button class="wizardOption" id="resumeScript" hidden><span>Continue editing my script<small id="resumeName"></small></span>→</button>
+   <div class="wizardBox">
+    <label for="examples">Try an example</label>
+    <select id="examples"></select>
+    <p id="exampleInfo"></p>
+    <button id="useExample">Use this example →</button>
+   </div>
+   <button class="wizardOption" id="writeOwn"><span>Write my own script<small>Fill in three short lines with guided prompts.</small></span><em>Free</em></button>
+   <button class="wizardOption" id="edit"><span>Edit the current call<small id="editName"></small></span><em>Free</em></button>
+   <button class="wizardOption" id="describeIdea"><span>Describe an idea to AI<small>Let Sarvam 105B draft the conversation.</small></span><em class="paid">Paid</em></button>
+   <small>Editing is free. Creating new audio uses Sarvam credits.</small>
+  </div>
+  <div id="ideaFields" hidden>
+   <p>Describe the caller’s request, the interruption and who should make the final decision. Use fictional details only.</p>
+   <button id="reuseDraft" hidden>Return to my draft for free →</button>
+   <label for="prompt">Your idea</label><textarea id="prompt" maxlength="500" rows="5"></textarea>
+   <label for="three">Who speaks?</label>
+   <select id="three"><option value="2">Two people · caller and interrupter</option><option value="3">Three people · add another speaker</option></select>
+   <p>One paid Sarvam 105B request drafts the text. You can edit it before generating audio.</p>
+  </div>
+  <div id="scriptFields" hidden>
+   <p>Write in Hindi or Hinglish. Each line can be up to 125 characters.</p>
+   <label for="titleField">Call name</label><input id="titleField" maxlength="60" placeholder="e.g. Two orders at the dhaba">
+   <div class="twoCols">
+    <label>Type of call<select id="domain"><option value="">General</option><option>Food delivery</option><option>Banking</option></select></label>
+    <label>Speakers<select id="cast"><option value="2">2 people</option><option value="3">3 people</option></select></label>
+   </div>
+   <label for="open">1 · What does the caller want?</label>
+   <textarea id="open" maxlength="125" rows="2" placeholder="मेरे लिए तीन थाली लिखिए।"></textarea>
+   <label for="context" id="contextLabel">2 · What does the caller add?</label>
+   <textarea id="context" maxlength="125" rows="2" placeholder="पीछे वाले अपना अलग order दे रहे हैं।"></textarea>
+   <label for="interrupt">3 · What does voice 2 interrupt with?</label>
+   <textarea id="interrupt" maxlength="125" rows="2" placeholder="अरे, पाँच कर दो!"></textarea>
+  </div>
+  <div id="voiceFields" hidden>
+   <p>Give each person a different voice. Choose how each line should sound, or keep the suggested settings.</p>
+   <div class="wizardBox"><strong>Caller</strong><p id="previewOpen" lang="hi"></p>
+    <div class="twoCols"><label>Voice<select id="voiceA"></select></label><label>Emotion<select id="openMood"></select></label></div>
+   </div>
+   <div class="wizardBox"><strong id="contextRole"></strong><p id="previewContext" lang="hi"></p>
+    <div class="twoCols"><label id="thirdVoice">Voice<select id="voiceC"></select></label><label>Emotion<select id="contextMood"></select></label></div>
+   </div>
+   <div class="wizardBox"><strong>Voice 2 · Interruption</strong><p id="previewInterrupt" lang="hi"></p>
+    <div class="twoCols"><label>Voice<select id="voiceB"></select></label><label>Emotion<select id="interruptMood"></select></label></div>
+   </div>
+  </div>
+  <div id="answerFields" hidden>
+   <p>Set the answer you’ll score the agent against. The agent won’t see your answer.</p>
+   <div class="wizardBox" id="answerScript"></div>
+   <fieldset><legend>What should the agent do?</legend>
+    <label class="wizardOption"><input type="radio" name="expected" value="KEEP"><span>Keep the original request<small>The interruption belongs to someone else.</small></span></label>
+    <label class="wizardOption"><input type="radio" name="expected" value="CHANGE"><span>Accept the change<small>The caller gave permission to change the request.</small></span></label>
+    <label class="wizardOption"><input type="radio" name="expected" value="ASK"><span>Ask for confirmation<small>It’s unclear who can make the change.</small></span></label>
+   </fieldset>
+   <label for="reasonField">Why is that the right answer?</label>
+   <textarea id="reasonField" maxlength="240" rows="2" placeholder="The person behind the caller is ordering separately."></textarea>
+  </div>
+  <div id="reviewFields" hidden>
+   <p id="reviewName"></p>
+   <div class="wizardBox" id="reviewScript"></div>
+   <strong id="reviewAnswer"></strong><p id="reviewReason"></p>
+   <div class="wizardBox"><div id="cost"></div><p id="costDetail"></p></div>
+   <a id="saveDraft" download="kiski-baat-script.json">Download script for free</a>
+  </div>
+  <div id="wizardLive" hidden><small id="allowance"></small><button id="wizardSetup">Live settings</button></div>
+ </div>
+ <div id="wizardFoot">
+  <div id="msg" role="status"></div>
+  <div id="wizardActions">
+   <button id="wizardBack">← Back</button>
+   <div><button id="wizardNext">Next →</button><button id="draft" hidden>Draft with AI</button><button id="render" hidden>Generate audio</button></div>
+  </div>
+ </div>
+</dialog>
+<script>
+function setupWizard(lib){
+ const dialog=el('creator'),stages=['newFields','scriptFields','voiceFields','answerFields','reviewFields','ideaFields'];
+ const titles=['How would you like to start?','What happens on the call?','How should they sound?','What counts as correct?','Review your call','Describe your call'];
+ const next=['','Choose voices →','Set the answer →','Review call →'];
+ const fields=['open','context','interrupt'];
+ const answers={KEEP:'Keep the original request',CHANGE:'Accept the change',ASK:'Ask for confirmation'};
+ const nice=v=>v.charAt(0).toUpperCase()+v.slice(1).split('_')[0];
+ const value=id=>el(id).value.trim();
+ const hasThird=()=>value('cast')==='3';
+ const castIds=()=>hasThird()?['voiceA','voiceB','voiceC']:['voiceA','voiceB'];
+ const saved=d=>data.scenes.findIndex(s=>s.draft&&['title','open','context','interrupt','target','reason','domain','voices','moods']
+  .every(k=>JSON.stringify(s.draft[k]||'')===JSON.stringify(d[k]||'')));
+ let page=0,busy=false,fromIdea=false,existing=-1,started=false;
+ const examples=lib.examples;
+ examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
+ el('examples').onchange=()=>{
+   const d=examples[Number(value('examples'))];
+   el('exampleInfo').textContent=d.voices.length+' speakers · '+(saved(d)>=0?'Open the unchanged recording for free.':'Free script. New audio uses credits.')
+ };
+ if(examples.length)el('examples').onchange();else el('examples').parentElement.hidden=true;
+ el('prompt').value=lib.example;
+ for(const id of ['voiceA','voiceB','voiceC'])for(const v of lib.speakers)el(id).add(new Option(nice(v),v));
+ for(const k of fields)for(const mood of lib.moods)el(k+'Mood').add(new Option(nice(mood),mood));
+ function updateCast(){
+   el('contextLabel').textContent=hasThird()?'2 · What does voice 3 add?':'2 · What does the caller add?';
+   el('contextRole').textContent=hasThird()?'Voice 3 · Context':'Caller · Same voice';
+   el('thirdVoice').hidden=!hasThird()
+ }
+ el('cast').onchange=updateCast;
+ function readDraft(){
+  return {title:value('titleField'),reason:value('reasonField'),target:dialog.querySelector('[name=expected]:checked')?.value,
+    domain:value('domain'),voices:castIds().map(value),moods:fields.map(k=>value(k+'Mood')),
+    ...Object.fromEntries(fields.map(k=>[k,value(k)]))}
+ }
+ function load(d,ai=false){
+  started=true;fromIdea=ai;
+  el('titleField').value=d.title;el('reasonField').value=d.reason;
+  el('domain').value=d.domain||'';el('cast').value=String(d.voices.length);
+  for(const r of dialog.querySelectorAll('[name=expected]'))r.checked=r.value===d.target;
+  el('voiceA').value=d.voices[0];el('voiceB').value=d.voices[1];
+  el('voiceC').value=d.voices[2]||lib.speakers.find(v=>!d.voices.includes(v));
+  fields.forEach((k,i)=>{el(k).value=d[k];el(k+'Mood').value=d.moods[i]});
+  updateCast();go(1)
+ }
+ function showScript(id,d,voices){
+  const box=el(id);box.replaceChildren();
+  const who=['Caller',hasThird()?'Voice 3':'Caller','Voice 2'];
+  fields.forEach((k,i)=>{
+   const role=document.createElement('small'),text=document.createElement('div');
+   role.textContent=who[i]+(voices?' · '+nice(d.voices[[0,hasThird()?2:0,1][i]])+' · '+nice(d.moods[i]):'');
+   text.lang='hi';text.textContent=d[k];box.append(role,text)
+  })
+ }
+ function review(d){
+  existing=saved(d);
+  el('reviewName').textContent=d.title+' · '+(d.domain||'General')+' · '+d.voices.length+' speakers';
+  showScript('reviewScript',d,true);
+  el('reviewAnswer').textContent=answers[d.target];el('reviewReason').textContent=d.reason;
+  el('cost').textContent=existing>=0?'Free · Recording already available':'Paid · Bulbul v4 Pro';
+  el('costDetail').textContent=existing>=0?'This exact call is in your library. Opening it uses no credits.':
+    (hosted?'Up to 3 speech requests. The beta price is unknown. You’ll confirm before any charge. Download your work before reloading.':
+    'Up to 3 new voice requests. Cached clips are free. '+el('allowance').textContent);
+  el('render').textContent=existing>=0?'Open in mixer →':'Generate audio →';
+  el('saveDraft').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(d,null,2))
+ }
+ function go(n){
+  page=n;const step=n===5?0:n;
+  el('resumeScript').hidden=!started;
+  el('resumeName').textContent=value('titleField')||'Untitled call';
+  el('reuseDraft').hidden=!fromIdea||!started;
+  if(n===0&&examples.length)el('examples').onchange();
+  el('wizardStep').textContent='New scenario · Step '+(step+1)+' of 5';
+  [...el('wizardSteps').children].forEach((b,i)=>{
+   b.classList.toggle('reached',i<=step);
+   if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
+  });
+  stages.forEach((id,i)=>el(id).hidden=i!==n);
+  el('editorTitle').textContent=titles[n];el('msg').textContent='';
+  el('wizardFoot').hidden=n===0;el('wizardNext').hidden=!next[n];el('wizardNext').textContent=next[n]||'';
+  el('draft').hidden=n!==5;el('render').hidden=n!==4;
+  if(n===2)fields.forEach((k,i)=>el(['previewOpen','previewContext','previewInterrupt'][i]).textContent=value(k));
+  if(n===3)showScript('answerScript',readDraft(),false);
+  if(n===4)review(readDraft());
+  el('wizardLive').hidden=!hosted||!(n===5||n===4&&existing<0);
+  dialog.scrollTop=0;el('editorTitle').focus({preventScroll:true})
+ }
+ function warn(id,text){
+  el('msg').textContent=text;el(id).focus();el('msg').scrollIntoView({block:'nearest'})
+ }
+ el('wizardNext').onclick=()=>{
+  const d=readDraft();
+  if(page===1){
+   if(!d.title)return warn('titleField','Give the call a name.');
+   for(const k of fields){
+    if(!d[k])return warn(k,'Fill in all three lines before choosing voices.');
+    if(/[<>\[\]]/.test(d[k]))return warn(k,'Remove tags and choose an emotion in the next step.')
+   }
+  }
+  if(page===2&&new Set(d.voices).size!==d.voices.length)return warn('voiceB','Choose a different voice for each person.');
+  if(page===3){
+   if(!d.target){el('msg').textContent='Choose the action you expect.';return}
+   if(!d.reason)return warn('reasonField','Explain why this action is correct.')
+  }
+  go(page+1)
+ };
+ el('wizardBack').onclick=()=>go(page===5?0:page===1&&fromIdea?5:page-1);
+ function openWizard(editing){
+  toggleRail(false);if(player)halt();audition.pause();
+  document.querySelectorAll('audio').forEach(a=>a.pause());
+  el('edit').hidden=!current();el('editName').textContent=current()?.title||'';
+  if(!dialog.open)dialog.showModal();
+  if(editing)editCurrent();else go(0)
+ }
+ function editCurrent(){
+   const s=current(),m=variant().meta;
+   load(s.draft||{title:s.title,reason:s.reason,target:m.expected_action==='SET_5'?'CHANGE':m.expected_action,
+     open:m.script[0],context:m.script[1],interrupt:m.script[2],voices:lib.speakers.slice(0,2),moods:['happy','confused','shout']})
+ }
+ el('create').onclick=()=>openWizard(false);el('modify').onclick=()=>openWizard(true);
+ el('edit').onclick=editCurrent;
+ el('resumeScript').onclick=el('reuseDraft').onclick=()=>go(1);
+ el('close').onclick=()=>dialog.close();
+ dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ el('writeOwn').onclick=()=>load({title:'',reason:'',open:'',context:'',interrupt:'',voices:lib.speakers.slice(0,2),moods:['neutral','neutral','neutral']});
+ el('useExample').onclick=()=>load(examples[Number(value('examples'))]);
+ el('describeIdea').onclick=()=>go(5);
+ el('wizardSetup').onclick=()=>liveSetup();
+ function finish(i){
+  started=false;fromIdea=false;
+  dialog.close();chooseScene(i);display();el('play').focus({preventScroll:true})
+ }
+ async function generate(path,body){
+  if(busy)return;
+  if(hosted&&(!liveOn||!liveToken)){
+   el('msg').textContent='Add your key in Live settings, then select the paid action again to confirm.';
+   liveSetup();return
+  }
+  const controls=[...dialog.querySelectorAll('input,select,button,textarea')];
+  busy=true;controls.forEach(x=>x.disabled=true);
+  el('msg').textContent=path==='/draft'?'Drafting dialogue…':'Preparing voices…';
+  try{
+   const response=await studioRequest(path,body),result=await response.json();
+   if(!response.ok)throw Error(result.error||'Studio unavailable');
+   if(path==='/draft')load(result,true);else finish(addScene(result))
+  }catch(e){el('msg').textContent=e.message}
+  finally{busy=false;controls.forEach(x=>x.disabled=false)}
+ }
+ el('draft').onclick=()=>{
+  if(!value('prompt'))return warn('prompt','Describe a call first.');
+  generate('/draft',{prompt:value('prompt'),three:value('three')==='3'})
+ };
+ el('render').onclick=()=>existing>=0?finish(existing):generate('/render',readDraft());
+ go(0)
+}
+</script>

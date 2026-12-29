@@ -285,24 +285,6 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
 
 </div></main>
-<dialog id="creator"><div class="row"><h2 id="editorTitle">New scenario</h2><button id="close" aria-label="Close editor">×</button></div>
-<div id="newFields"><p>Describe a Hindi or Hinglish call with two competing instructions. Use fictional details only.</p>
-<small id="allowance"></small>
-<div><label><input type="checkbox" id="three"> Draft with three speakers</label></div>
-<textarea id="prompt" aria-label="Scenario prompt" maxlength="500" rows="3"></textarea>
-<div class="tools"><button id="draft">Draft with 105B</button><button id="edit">Edit selected scene</button><small>One text request on cache miss</small></div>
-<label for="examples">Or load a fictional script for free</label>
-<select id="examples"><option value="">Choose a scenario…</option></select></div>
-<div id="editor" hidden>
-<label>Review the script and target before rendering. The model can get both wrong.</label>
-<div class="tools"><input id="titleField" aria-label="Scene title" maxlength="60"><select id="target" aria-label="Expected action"><option value="KEEP">Keep original</option><option value="CHANGE">Accept change</option><option value="ASK">Ask first</option></select></div>
-<div class="tools"><input id="reasonField" aria-label="Reason" maxlength="240"></div>
-<div class="tools">A<select id="voiceA" aria-label="Voice A"></select>B<select id="voiceB" aria-label="Voice B"></select>
-Context<select id="voiceC" aria-label="Context voice"><option value="">Caller A</option></select>
-<select id="domain" aria-label="Scenario group"><option value="">General</option><option>Food delivery</option><option>Banking</option></select></div>
-<div id="dialogue"></div>
-<div class="tools"><button id="render">Render with Bulbul Pro</button><small id="cost"></small></div>
-</div><div id="msg" role="status"></div></dialog>
 <script>
 const hosted=false;
 const data=/*DATA*/null || {scenes:[]};
@@ -459,19 +441,6 @@ function toggleRail(open){
 el('browse').onclick=()=>toggleRail(true);
 el('shade').onclick=el('dismiss').onclick=()=>toggleRail(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleRail(false)});
-function openEditor(editing){
- toggleRail(false);
- el('newFields').hidden=editing;
- el('editorTitle').textContent=editing?'Edit scenario':'New scenario';
- el('editor').hidden=!editing;
- el('msg').textContent='';
- if(!editing)el('examples').value='';
- el('creator').showModal();
- el('creator').scrollTop=0
-}
-el('create').onclick=()=>openEditor(false);
-el('modify').onclick=()=>{openEditor(true);el('edit').click()};
-el('close').onclick=()=>el('creator').close();
 function describe(s){
  const cab=s.title.startsWith('Cab · ');
  const group=s.draft?.domain?s.draft.domain:cab?'Cab pickup':!s.draft||s.title==='Dhaba rush'?'Food orders':'My scenarios';
@@ -717,38 +686,6 @@ function addScene({draft:d,a,b,c,anchor,id}){
  });
  return data.scenes.push(s)-1
 }
-const lines=['open','context','interrupt'];
-function options(select,values){for(const v of values)select.add(new Option(v,v))}
-function review(d){
- el('editor').hidden=false;
- el('titleField').value=d.title;el('reasonField').value=d.reason;el('target').value=d.target;
- el('voiceA').value=d.voices[0];el('voiceB').value=d.voices[1];el('voiceC').value=d.voices[2]||'';el('domain').value=d.domain||'';
- lines.forEach((k,i)=>{el(k).value=d[k];el(k+'Mood').value=d.moods[i]});
- count()
-}
-function count(){
- const n=lines.reduce((sum,k)=>sum+el(k).value.length,0);
- el('cost').textContent=n+' characters · '+(el('cost').dataset.remaining==='0'?'Cached lines only · Pro cap reached':'Up to 3 uncached Pro requests · Beta price unknown')
-}
-function edited(){
- return {title:el('titleField').value,reason:el('reasonField').value,target:el('target').value,
-   domain:el('domain').value,voices:[el('voiceA').value,el('voiceB').value,el('voiceC').value].filter(Boolean),moods:lines.map(k=>el(k+'Mood').value),
-   ...Object.fromEntries(lines.map(k=>[k,el(k).value]))}
-}
-async function generate(path,body){
- const controls=[...el('creator').querySelectorAll('input,select,button,textarea'),el('create'),el('modify')];
- controls.forEach(x=>x.disabled=true);
- el('msg').textContent=path==='/draft'?'Drafting dialogue…':'Preparing voices…';
- try{
-   const response=await studioRequest(path,body);
-   const result=await response.json();
-   if(!response.ok)throw new Error(result.error||'Studio unavailable');
-   if(path==='/draft')review(result);
-   else{scene=addScene(result);resetThird();custom=null;stop=seek=0;display();el('creator').close();window.scrollTo(0,0)}
-   el('msg').textContent=''
- }catch(e){el('msg').textContent=e.message}
- finally{controls.forEach(x=>x.disabled=false)}
-}
 el('agentMix').onclick=async()=>{
  const s=current(),v=variant(),sha=v.meta.audio_sha256;
  if(!sha||connection.busy)return;
@@ -792,11 +729,9 @@ el('testMix').onclick=async()=>{
  }
 };
 async function studio(){
- el('create').hidden=false;
  const lib=await (await fetch(hosted?'/library.json':'/library')).json();
  if(hosted)replySet=lib.replies;
  else el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
- el('cost').dataset.remaining=lib.remaining.voice;
  agentRuns.push(...lib.agents);
  agentOptions();
  scriptControls=lib.controls;
@@ -811,27 +746,10 @@ async function studio(){
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
  for(const item of lib.scenes)scene=addScene(item);
  if(hosted)scene=0;
- lib.examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
- el('examples').onchange=e=>{if(e.target.value!=='')review(lib.examples[Number(e.target.value)])};
- el('prompt').value=lib.example;
- for(const id of ['voiceA','voiceB','voiceC'])options(el(id),lib.speakers);
- lines.forEach((k,i)=>{
-   const row=document.createElement('div'),input=document.createElement('input'),select=document.createElement('select');
-   const name=['A · Request','Context','B · Interruption'][i];
-   row.className='tools';input.id=k;input.maxLength=125;input.setAttribute('aria-label',name);
-   select.id=k+'Mood';select.setAttribute('aria-label',name+' emotion');options(select,lib.moods);
-   row.append(name,input,select);el('dialogue').append(row)
- });
- el('editor').oninput=count;
- el('draft').onclick=()=>generate('/draft',{prompt:el('prompt').value,three:el('three').checked});
- el('render').onclick=()=>generate('/render',edited());
- el('edit').onclick=()=>{
-   const s=current(),m=variant().meta;
-   review(s.draft||{title:s.title,reason:s.reason,target:m.expected_action==='SET_5'?'CHANGE':m.expected_action,
-     open:m.script[0],context:m.script[1],interrupt:m.script[2],voices:lib.speakers.slice(0,2),moods:['happy','confused','shout']})
- };
+ setupWizard(lib);el('create').hidden=false;
  display();
  if(location.hash==='#live'&&hosted)liveSetup();
+ if(location.hash==='#create')el('create').click();
  if(location.hash==='#versions'&&current())await openPairs();
  if(location.hash==='#diagnosis'&&current()){
    await openAnalysis();
