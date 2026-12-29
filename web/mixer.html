@@ -293,6 +293,7 @@ const el=id=>document.getElementById(id), url=s=>"data:audio/wav;base64,"+s;
 const records=new Map(),agentMixes=new Map();
 if(hosted){
  el('seeDecision').onclick=()=>{
+   el('workspaceSimulation').open=true;
    const panel=document.querySelector('#panels .results');
    panel.tabIndex=-1;panel.focus({preventScroll:true});panel.scrollIntoView({block:'start'})
  };
@@ -327,6 +328,7 @@ function start(kind){
  function tick(){if(audio===player){paint();frame=requestAnimationFrame(tick)}}tick()
 }
 function paint(){
+ if(!current()||current().uploaded)return;
  const m=variant().meta,total=extent();
  const t=player?player.currentTime:seek, cursor=t*m.rate_hz+(mode==='soloB'?m.b_start_sample:mode==='soloC'?current().cStart:0);
  if(!player||mode==='play')el('scrub').value=t;
@@ -362,9 +364,9 @@ function showEvaluation(m){
    el('mixActions').hidden=false;
    el('agentMix').disabled=!m.audio_sha256||connection.busy;
    el('testMix').hidden=!!ev;el('seeDecision').hidden=!ev;
-   el('testMix').textContent=checking?'Calculating…':'Recalculate decisions';
+   el('testMix').textContent=checking?'Calculating…':'Run simulation';
    el('mixHint').textContent=ev?'This timing already has results. Listen again for free.':
-    'Listening is free. Recalculate in Live mode to see new decisions. You’ll confirm any charge first.';
+    'Running the simulation uses Sarvam credits. You’ll confirm before it runs.';
  }
  el('testMix').disabled=checking||!m.audio_sha256||m.length>320000;
  el('checkStatus').textContent=m.length>320000?'Limit of 20 seconds per mix.':checking?'Evaluating the selected audio…':'';
@@ -388,7 +390,7 @@ function showEvaluation(m){
  for(const id of ['cards','notice','heard','ref','exactPrompt','localCheck','answerChoice','answerTarget','answerWhy','answerStatus'])el(id).replaceChildren();
  if(!ev){
    el('emptyDecision').textContent=checking?'Waiting for a result.':m.length>320000?'Shorten the mix to 20 seconds or less to evaluate it.':
-    hosted?'No decision yet for this timing. Choose Recalculate decisions above for a paid Live evaluation, or try a timing with a recorded result.':
+    hosted?'No simulated decision for this timing yet. Run the simulation above if you want a result from Sarvam 105B.':
     isCustom?'Evaluate this mix to see the result.':'Choose a recorded timing to see a decision.';
    return
  }
@@ -442,6 +444,7 @@ el('browse').onclick=()=>toggleRail(true);
 el('shade').onclick=el('dismiss').onclick=()=>toggleRail(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleRail(false)});
 function describe(s){
+ if(s.uploaded)return {group:'My recordings',name:s.title};
  const cab=s.title.startsWith('Cab · ');
  const group=s.draft?.domain?s.draft.domain:cab?'Cab pickup':!s.draft||s.title==='Dhaba rush'?'Food orders':'My scenarios';
  const title=cab?s.title.split(' · ')[1]:s.title;
@@ -455,6 +458,7 @@ function sameCase(s,x){
    ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k]))
 }
 function chooseScene(index){
+ if(hosted)el('uploadedAudio').pause();
  leaveAnalysis();
  scene=index;resetThird();stop=seek=0;custom=null;toggleRail(false);show();
  window.scrollTo(0,0)
@@ -538,6 +542,8 @@ function contrast(s,m){
 }
 function show(){
  const s=current(),v=variant(),m=v.meta;
+ if(hosted&&s.uploaded){showUploaded();return}
+ if(hosted)showWorkspaceCase(false);
  el('thirdTrack').hidden=el('thirdTiming').hidden=!s.c;
  const original=v===s.variants[0];
  el('original').hidden=original;
@@ -690,7 +696,7 @@ el('agentMix').onclick=async()=>{
  const s=current(),v=variant(),sha=v.meta.audio_sha256;
  if(!sha||connection.busy)return;
  agentMixes.set(sha,{s,v});
- if(!s.draft&&!connection.orders.includes(sha))connection.orders.push(sha);
+ if(!hosted&&!s.draft&&!connection.orders.includes(sha))connection.orders.push(sha);
  selectedMix=sha;
  await connectScreen(sha)
 };
@@ -698,7 +704,7 @@ el('testMix').onclick=async()=>{
  const v=variant(),m=v.meta,s=current();
  if(checking||!m.audio_sha256||m.evaluation)return;
  if(hosted&&(!liveOn||!liveToken)){
-   el('checkStatus').textContent='Enter Live with your key, then select Recalculate decisions again to confirm.';
+   el('checkStatus').textContent='Enter Live with your key, then select Run simulation again to confirm.';
    liveSetup();return
  }
  checking=true;showEvaluation(m);
@@ -742,8 +748,9 @@ async function studio(){
  for(const item of lib.scenes)scene=addScene(item);
  if(hosted)scene=0;
  setupWizard(lib);el('create').hidden=false;
+ if(hosted)setupWorkspace();
  display();
- if(location.hash==='#tour'&&hosted)startSpotlightTour();
+ if(location.hash==='#tour'&&hosted&&current()?.draft)startSpotlightTour();
  if(location.hash==='#live'&&hosted)liveSetup();
  if(location.hash==='#create')el('create').click();
  if(location.hash==='#versions'&&current())await openPairs();
@@ -766,14 +773,17 @@ function display(){
  el('modify').hidden=empty||el('create').hidden;
  el('edit').hidden=empty;
  el('connectEntry').hidden=el('connectButton').hidden=empty||el('create').hidden;
- if(empty){el('creator').showModal();el('heading').textContent='Create your first call';el('intro').textContent=''}
+ if(hosted){
+  updateWorkspace(empty);
+  if(!empty)show()
+ }else if(empty){el('creator').showModal();el('heading').textContent='Create your first call';el('intro').textContent=''}
  else show()
 }
 const agentRuns=[];
 </script>
 <!--ANALYSIS-->
 <script>
-if(hosted||location.host==='127.0.0.1:8767')studio().catch(()=>{display();el('error').textContent='Could not load the full studio. Please reload.'});
+if(hosted||location.host==='127.0.0.1:8767')studio().catch(()=>{if(hosted)el('workspaceStatus').textContent='Could not load the studio. Please refresh.';else display()});
 else display()
 </script>
 </html>

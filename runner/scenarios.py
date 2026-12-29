@@ -48,12 +48,13 @@ def b64(data):
     return base64.b64encode(data).decode('ascii')
 
 
-def template():
+def template(workspace=False):
     from . import check, evaluate as ev
     web = ROOT / 'web'
     prompts = dict(restaurant=ev.POLICIES, custom=ev.CUSTOM, multi=check.MULTI)
     analysis = '<script>' + (web/'decisions.js').read_text() + (web/'diagnosis.js').read_text() + (web/'paired.js').read_text() + '</script>'
-    for name in ('analysis', 'connect', 'station', 'versions', 'blind', 'wizard', 'hosted', 'guide', 'first_call'):
+    panels = ('analysis', 'connect', 'station', 'versions', 'blind', 'wizard', 'hosted', 'guide')
+    for name in panels + (('workspace',) if workspace else ('first_call',)):
         analysis += (web/(name+'.html')).read_text()
     return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->', analysis).replace(
         '/*DECISION_PROMPTS*/null', json.dumps(prompts).replace('<', r'\u003c'))

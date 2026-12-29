@@ -49,8 +49,8 @@ if(hosted){
    click:()=>advance(),clickLabel:'See where decisions appear'},
   {find:()=>el('decisionAnswer').hidden?el('decisionTask'):el('decisionAnswer'),title:'Read the result',
    text:'Compare the AI’s choice with the expected action. The transcript below shows what the model received.'},
-  {find:()=>el('analysisBtn'),title:'Open Failure analysis',
-   text:'Click Failure analysis to review a test and find a fix to try.',click:()=>advance()},
+  {find:()=>el('analysisBtn'),title:'Open Test results',
+   text:'Click Test results to review a test and find a fix to try.',click:()=>advance()},
   {find:()=>el('drill').hidden?el('policy'):el('fixCard'),title:'See what to fix',
    text:'Start with the suggested fix. After a change, replay the same recording and compare the results.'}
  ];
@@ -83,6 +83,7 @@ if(hosted){
  }
  function showStep(n){
   index=n;
+  if(n===3)el('workspaceSimulation').open=true;
   const step=steps[n],target=step.find(),active=!!step.click&&target!==el('testMix');
   el('tourProgress').textContent='Step '+(n+1)+' of '+steps.length;
   el('tourTitle').textContent=step.title;
@@ -123,7 +124,7 @@ if(hosted){
   showStep(index+1)
  }
  startSpotlightTour=()=>{
-  if(!current()||tour.open||advancing)return;
+  if(!current()?.draft||tour.open||advancing)return;
   if(!el('analysis').hidden)leaveAnalysis();
   toggleRail(false);
   openedAnalysis=false;index=0;

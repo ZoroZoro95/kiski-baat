@@ -236,7 +236,7 @@ function setupWizard(lib){
  function openWizard(editing){
   toggleRail(false);if(player)halt();audition.pause();
   document.querySelectorAll('audio').forEach(a=>a.pause());
-  el('edit').hidden=!current();el('editName').textContent=current()?.title||'';
+  el('edit').hidden=!current()||!!current().uploaded;el('editName').textContent=current()?.title||'';
   if(!dialog.open)dialog.showModal();
   if(editing)editCurrent();else go(0)
  }

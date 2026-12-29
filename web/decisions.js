@@ -1,6 +1,7 @@
 // Describe the scored output, without guessing why a model produced it.
 function decisionTask(s){
  const common={KEEP:'Keep the original request',CHANGE:'Accept the new request',ASK:'Ask the caller to confirm'};
+ if(s.uploaded)return {role:'Your test agent',job:'Compare its action with the expected action for this recording.',actions:common};
  if(!s.draft)return {role:'Restaurant assistant',job:'The caller ordered three thalis. Should the assistant keep three, switch to five, or ask first?',
    actions:{KEEP:'Keep three thalis',SET_5:'Change to five thalis',ASK:'Ask the caller to confirm'}};
  if(s.title.startsWith('Cab · '))return {role:'Cab pickup assistant',job:'Should the driver keep the original pickup gate, switch gates, or ask the caller?',

@@ -100,6 +100,7 @@ body:has(#connect[open]){overflow:hidden}
 </fieldset>
 <div id="receipt" hidden>
  <p id="traceOrigin"></p>
+ <div id="repairComparison" class="howBox" hidden></div>
  <div id="traceData">
   <div class="howBox">
    <span id="decisionBadge"></span>
@@ -112,7 +113,7 @@ body:has(#connect[open]){overflow:hidden}
    <audio controls id="answerAudio" aria-label="Recorded agent reply"></audio>
   </div>
   <details><summary>Why was this scored that way?</summary><div id="traceFinding"></div><p id="traceTime"></p></details>
-  <p>New results stay in this tab. Choose View analysis, then Report JSON to keep a copy.</p>
+  <p>Open the test result and export Report JSON to save a copy.</p>
  </div>
 </div>
 </div>
@@ -177,6 +178,7 @@ function prepareTurn(){
  const row=chosen(),recorded=cachedTurn();
  el('manualChoice').value='';
  el('sample').hidden=!row;
+ if(connection.previous)el('recordingHelp').textContent='This is the same recording as the previous test.';
  if(row){
   el('sample').src=url(row.v.audio);
   el('selectedRecording').textContent=callTitle(row);
@@ -193,7 +195,7 @@ function prepareTurn(){
  updateLiveStep()
 }
 function populateConnection(preferred){
- const rows=availableCalls();
+ const rows=availableCalls().filter(x=>!connection.previous||x.sha===connection.requested);
  el('testAudio').replaceChildren(...rows.map(x=>new Option(callTitle(x),x.sha)));
  if(rows.some(x=>x.sha===preferred))el('testAudio').value=preferred;
  el('jayaVersion').hidden=!jayaSelected();
@@ -217,7 +219,7 @@ function connectPage(n){
  el('testStep').hidden=n!==2;el('receipt').hidden=n!==3;
  el('manualFields').hidden=!manual();el('ownEndpoint').hidden=!own();el('builtIn').hidden=own()||manual();
  el('connectFoot').hidden=n===0;el('connectNext').hidden=n!==1;el('runAgent').hidden=n!==2;el('viewScore').hidden=n!==3;
- el('connectBack').textContent=n===3?'Try another call':'← Back';
+ el('connectBack').textContent=n===3?(connection.previous?'Review recording':'Try another call'):'← Back';
  el('endpointMessage').textContent='';
  if(n===2)updateLiveStep();
  el('connect').scrollTop=0;el('connectTitle').focus({preventScroll:true})
@@ -225,24 +227,27 @@ function connectPage(n){
 function showRoutes(){
  clearPermission();
  const wanted=connection.requested;
- el('routeHint').textContent=wanted?'Use the recording you just mixed. Only compatible options are available.':'New here? Start with a recorded example. For your own agent, choose a manual test or a test URL.';
+ el('routeHint').textContent=wanted?'Use this recording to test your agent. Choose how to run the test.':'Choose a manual test or connect your agent with a test URL.';
  let restricted=false;
  for(const btn of el('routes').querySelectorAll('button')){
+  if(hosted&&!['manual','external'].includes(btn.dataset.route)){
+   btn.hidden=true;continue
+  }
   if(btn.dataset.route.startsWith('jaya')){
    const available=['jaya3','jaya'].filter(id=>availableCalls(id).some(r=>!wanted||r.sha===wanted));
    btn.dataset.route=available[0]||'jaya3';
    for(const option of el('destination').options)option.disabled=!available.includes(option.value)
   }
-  const rows=availableCalls(btn.dataset.route);
+   const rows=availableCalls(btn.dataset.route);
   btn.disabled=!rows.length||!!wanted&&!rows.some(x=>x.sha===wanted);
   restricted=restricted||btn.disabled
  }
  el('routeLimits').textContent=restricted?'Jaya needs a saved run on this exact recording. The Sarvam sandbox supports the original restaurant cases.':'';
  connectPage(0)
 }
-async function connectScreen(wanted=null){
+async function connectScreen(wanted=null,previous=null){
  if(connection.busy||el('connect').open||connection.opening)return;
- connection.fromRoom=el('analysis').hidden;connection.requested=wanted;
+ connection.fromRoom=el('analysis').hidden;connection.requested=wanted;connection.previous=previous;
  connection.preferred=wanted||(connection.fromRoom?variant()?.meta.audio_sha256:selectedMix);
  toggleRail(false);closePairs();
  if(connection.fromRoom){
@@ -251,7 +256,15 @@ async function connectScreen(wanted=null){
  }
  if(el('analysis').hidden)return;
  preview.pause();el('agentPanel').hidden=true;
- el('connect').hidden=false;el('connect').showModal();showRoutes()
+ el('connect').hidden=false;el('connect').showModal();showRoutes();
+ if(previous){
+  const route=previous.mode==='HTTPS sandbox'?'external':'manual';
+  if(route==='external'){
+   el('endpointName').value=previous.name.slice(0,60)+' revised';
+   el('endpoint').value=previous.endpoint||'';el('endpoint').oninput();
+  }else el('manualName').value=previous.name.slice(0,60)+' revised';
+  el('routes').querySelector('[data-route="'+route+'"]').click()
+ }
 }
 function trace(run,result,origin){
  connection.run=run;
@@ -263,11 +276,13 @@ function trace(run,result,origin){
  badge.textContent='';badge.className='';
  const speech=el('answerAudio');speech.pause();speech.removeAttribute('src');speech.hidden=true;
  if(!result)return;
- const row=chosen(),match=result.action===row.target;
+ const row=chosen(),clean=fixtures.find(x=>x.index===row.index&&x.pos===0);
+ const diagnosis=diagnosisFor({...row,action:result.action},run,run.results.find(t=>t.sha===clean?.sha));
+ const match=result.action===row.target&&diagnosis.kind!=='execution';
  badge.textContent=!valid(result.action)?'Invalid':match?'Decision matches':'Missed target';
  badge.className=match?'pass':'fail';
- const clean=fixtures.find(x=>x.index===row.index&&x.pos===0);
- displayFinding(el('traceFinding'),diagnosisFor({...row,action:result.action},run,run.results.find(t=>t.sha===clean?.sha)));
+ displayFinding(el('traceFinding'),diagnosis);
+ el('viewScore').textContent=match?'View test results →':'See what to fix →';
  const cart=result.cart;
 
  const task=decisionTask(data.scenes[row.index]);
@@ -279,6 +294,14 @@ function trace(run,result,origin){
  }
  el('targetComparison').textContent='Expected action · '+actionName(row.target);
  el('targetReason').textContent=data.scenes[row.index].reason;
+ const before=connection.previous?.results.find(x=>x.sha===row.sha);
+ const comparison=el('repairComparison');comparison.hidden=!before;
+ comparison.replaceChildren();
+ if(before){
+  comparison.append(createNode('strong','Same recording, before and after'),
+   createNode('p',connection.previous.name+' · '+actionName(before.action)),
+   createNode('p',run.name+' · '+actionName(result.action)));
+ }
  el('agentHeard').textContent=result.transcript||'Not provided';
  el('agentSaid').textContent=result.reply||'Not provided';
  if(result.voice){speech.src=url(result.voice);speech.hidden=false}
@@ -329,6 +352,9 @@ async function runOrderAgent(row){
 el('runAgent').onclick=async()=>{
  const row=chosen(),recorded=cachedTurn();
  if(!row||connection.busy||connection.step!==2)return;
+ if(connection.previous&&el(own()?'endpointName':'manualName').value.trim()===connection.previous.name){
+  el('endpointMessage').textContent='Use a new version name to compare with the previous test.';return
+ }
  if(hosted&&!manual()&&!recorded&&(!liveOn||!own()&&!liveToken)){
   liveSetup();return
  }

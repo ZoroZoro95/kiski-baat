@@ -1,120 +1,88 @@
-"""Playwright smoke test. All paid requests and external agent calls are intercepted."""
-import base64
-import hashlib
+"""Smoke-test importing a call and comparing two user-entered agent versions."""
+import io
 import sys
+import wave
 
 from playwright.sync_api import sync_playwright
 
 
-def check(browser, url, width):
-    page = browser.new_page(viewport={"width": width, "height": 810})
-    page.set_default_timeout(18000)
-    errors, sent, live = [], [], []
+def test_audio():
+    recording = io.BytesIO()
+    with wave.open(recording, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(bytes(3200))
+    return recording.getvalue()
+
+
+def check_workspace(browser, base, width):
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.set_default_timeout(12000)
+    errors, paid_requests = [], []
     page.on("pageerror", lambda error: errors.append(str(error)))
 
-    def fake_agent(route):
-        req = route.request
-        sent.append((req.post_data_buffer, req.headers))
-        route.fulfill(json={"action": "ASK", "transcript": "sample", "reply": "Please confirm."})
+    def block_live(route):
+        paid_requests.append(route.request.url)
+        route.abort()
 
-    def fake_sarvam(route):
-        body = route.request.post_data_json
-        live.append(body)
-        result = dict(sha=body["data"]["sha"], action="KEEP", transcript="test",
-                      reply="Three", stt_ms=20, decision_ms=100, recorded="2026-01-01")
-        route.fulfill(json=dict(report=dict(name="Thali desk · v1",
-                           mode="Fresh WAV · Saaras v4 + Sarvam 105B", results=[result])))
+    page.route("**/api/live", block_live)
+    page.goto(base + "/", timeout=45000)
+    page.wait_for_selector("#workspaceStart")
+    assert page.evaluate("data.scenes.length === 0 && agentRuns.length === 0")
+    assert not page.is_visible("#rail")
+    assert not page.is_visible("#connectEntry")
 
-    page.route("**/api/live", fake_sarvam)
-    page.route("https://agent.invalid/**", fake_agent)
-    page.goto(url.rstrip("/") + "/#connect", timeout=65000)
-    page.wait_for_selector("#routes", timeout=60000)
-    click = page.click
-    text = page.inner_text
+    page.click("#emptyImport")
+    page.set_input_files("#sourceAudio", {
+        "name": "own.wav", "mimeType": "audio/wav", "buffer": test_audio()
+    })
+    page.fill("#uploadName", "Pickup request")
+    page.select_option("#uploadTarget", "ASK")
+    page.fill("#uploadReason", "The caller did not approve the pickup change.")
+    page.click("#addFile")
+    page.wait_for_selector("#uploadedAudio")
+    assert page.locator("#scenes button").count() == 1
+    assert not page.is_visible("#rail")
+    assert not page.is_visible("#testMix")
+    prepared_wav = page.get_attribute("#uploadedAudio", "src")
 
-    def choose(name):
-        click('[data-route="' + name + '"]')
-        click("#connectNext")
-        assert page.locator("#connect").evaluate("(e)=>e.scrollWidth<=e.clientWidth")
+    page.click("#agentMix")
+    assert not page.is_visible('[data-route="jaya3"]')
+    assert not page.is_visible('[data-route="demo"]')
+    page.click('[data-route="manual"]')
+    sha = page.input_value("#testAudio")
+    page.click("#connectNext")
+    assert page.get_attribute("#manualWav", "href") == prepared_wav
+    page.fill("#manualName", "Pickup agent v1")
+    page.select_option("#manualChoice", "CHANGE")
+    page.click("#runAgent")
+    page.wait_for_selector("#receipt")
+    page.click("#viewScore")
+    assert "Needs review" in page.inner_text("#decision")
+    assert "ask the caller" in page.inner_text("#fixRule").lower()
 
-    choose("jaya3")
-    click("#runAgent")
-    assert "Recorded" in text("#traceOrigin")
-    assert page.is_visible("#answerAudio")
-    page.locator("#answerAudio").evaluate("(audio)=>audio.play()")
-    page.wait_for_timeout(400)
-    assert page.locator("#answerAudio").evaluate("(audio)=>audio.currentTime>0")
-    click("#connectBack")
-    page.select_option("#destination", "jaya")
-    click("#connectNext")
-    click("#runAgent")
-    assert "v2" in text("#traceOrigin")
-    click("#exitConnect")
-    assert page.is_visible("#mixer")
-    page.locator("#slide").press("ArrowLeft")
-    page.wait_for_timeout(250)
-    audio = base64.b64decode(page.get_attribute("#wav", "href").split(",")[1])
-    sha = hashlib.sha256(audio).hexdigest()
-    click("#agentMix")
-    assert page.is_disabled('[data-route="jaya3"]')
-    choose("manual")
+    page.click("#retestCase")
     assert page.input_value("#testAudio") == sha
-    assert page.get_attribute("#manualWav", "href") == page.get_attribute("#wav", "href")
-    page.fill("#manualName", "Offline v1")
-    page.select_option("#manualChoice", "KEEP")
-    click("#runAgent")
-    assert "Entered by you" in text("#traceOrigin")
-    assert not sent and not live
-    click("#viewScore")
-    assert page.locator("#policy option:checked").inner_text() == "Offline v1"
-    click("#analysisBtn")
-    click("#agentMix")
-    choose("external")
-    click("#runAgent")
-    click("#liveEnable")
-    page.fill("#endpointName", "Test v1")
-    page.fill("#endpoint", "http://agent.invalid/voice")
-    click("#runAgent")
-    assert "HTTPS" in text("#endpointMessage")
-    page.fill("#endpoint", "https://agent.invalid/voice")
-    click("#runAgent")
-    assert "Confirm" in text("#endpointMessage")
-    assert not sent
-    page.fill("#bearer", "temporary-test-token")
-    page.check("#isSandbox")
-    click("#runAgent")
-    page.wait_for_selector("#receipt")
-    assert len(sent) == 1 and sent[0][0] == audio
-    assert "x-sarvam-key" not in sent[0][1]
-    assert sent[0][1]["authorization"] == "Bearer temporary-test-token"
-    assert not page.input_value("#bearer")
-    assert "Reported by your endpoint" in text("#traceOrigin")
-    click("#exitConnect")
-    click("#agentMix")
-    choose("demo")
-    click("#runAgent")
-    page.fill("#liveKey", "fake-local-key")
-    click("#liveEnable")
-    page.once("dialog", lambda d: d.dismiss())
-    click("#runAgent")
-    assert not live
-    page.once("dialog", lambda d: d.accept())
-    click("#runAgent")
-    page.wait_for_selector("#receipt")
-    assert len(live) == 1 and live[0]["data"]["sha"] == sha
-    assert "Live Sarvam test" in text("#traceOrigin")
-    click("#connectBack")
-    click("#connectNext")
-    click("#runAgent")
-    assert "Recorded" in text("#traceOrigin") and len(live) == 1
-    assert not errors, errors
+    assert page.locator("#testAudio option").count() == 1
+    page.click("#connectNext")
+    assert page.get_attribute("#manualWav", "href") == prepared_wav
+    assert "revised" in page.input_value("#manualName")
+    page.fill("#manualName", "Pickup agent v2")
+    page.select_option("#manualChoice", "ASK")
+    page.click("#runAgent")
+    page.wait_for_selector("#repairComparison")
+    comparison = page.inner_text("#repairComparison")
+    assert "Pickup agent v1" in comparison and "Pickup agent v2" in comparison
+    assert "Ask the caller to confirm" in comparison
+    page.click("#viewScore")
+    assert "Passed" in page.inner_text("#decision")
+    assert not errors and not paid_requests, (errors, paid_requests)
     page.close()
-    print(f"Passed all four paths at {width}px")
+    print(f"Passed upload, manual test, and same-recording retest at {width}px")
 
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        for size in (375, 1280):
-            check(browser, sys.argv[1], size)
+        for width in (375, 1280):
+            check_workspace(browser, sys.argv[1].rstrip("/"), width)
         browser.close()

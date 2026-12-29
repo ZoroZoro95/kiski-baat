@@ -16,23 +16,8 @@ def check_wizard(browser, url, width):
     page.route("**/api/live", block_live)
     page.goto(url.rstrip("/") + "/#create")
     page.wait_for_selector("#creator")
-    examples = page.locator("#examples option").count()
-    assert examples > 0
-    for index in range(examples):
-        page.select_option("#examples", index=index)
-        page.click("#useExample")
-        for _ in range(3):
-            page.click("#wizardNext")
-        assert "Free" in page.inner_text("#cost")
-        assert page.get_attribute("#saveDraft", "href").startswith("data:application/json")
-        if index < examples - 1:
-            for _ in range(4):
-                page.click("#wizardBack")
-    page.click("#render")
-    page.wait_for_selector("#creator", state="hidden")
-    if width < 960:
-        page.click("#browse")
-    page.click("#create")
+    assert page.locator("#examples option").count() == 0
+    assert page.is_visible("#writeOwn")
     page.click("#writeOwn")
     page.click("#wizardNext")
     assert page.inner_text("#msg")
@@ -44,14 +29,12 @@ def check_wizard(browser, url, width):
     page.click("#wizardNext")
     assert "different" in page.inner_text("#msg")
     page.click("#close")
-    if width < 960:
-        page.click("#browse")
-    page.click("#create")
+    page.click("#emptyCreate")
     page.click("#resumeScript")
     assert page.input_value("#titleField") == "Test titleField"
     assert not requests and not errors, (requests, errors)
     page.close()
-    print(f"Passed at {width}px with {examples} free examples")
+    print(f"Passed at {width}px with an empty case library")
 
 
 if __name__ == "__main__":

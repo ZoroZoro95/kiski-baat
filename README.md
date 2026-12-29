@@ -14,35 +14,14 @@ The experiment reuses one recording of the second voice across all three scenari
 
 ## Hosted platform
 
-[Try the beginner demo](https://kiski-baat.vercel.app/#start). Listen to one short call or read it in Hindi and English. Choose what the agent should do, then compare two recorded decisions on that call. This runs without a key. The site remembers when you leave the demo. Use **Try the beginner demo** in the case library to replay it, or [open the studio directly](https://kiski-baat.vercel.app/#studio).
+Open Kiski Baat in an empty workspace. Add your own recording or create a new call. [Open the studio](https://kiski-baat.vercel.app/)
 
-[Open Demo](https://kiski-baat.vercel.app/) to explore nine scenarios, scrub the mixer, inspect failures and compare recorded Jaya runs. The [original blind test](https://kiski-baat.vercel.app/#blind) and [same-audio retest](https://kiski-baat.vercel.app/#retest) are separate. Jaya v4 had already seen the test cases before the retest.
+- **Add a recording** prepares a WAV in your browser from up to 20 seconds of audio. Name the case and set its expected action. You can play or download the WAV and log your agent’s action without a Sarvam key.
+- **Create a call** opens the script and voice wizard. Use your own Sarvam key for Bulbul v4 Pro rendering and optional Sarvam 105B drafting. Generated calls have separate tracks for testing overlap.
+- **Test this recording** supports manual testing and HTTPS sandboxes. HTTPS testing sends one WAV directly from the browser to your authorized test endpoint. Enter Live mode with the key field blank if you only plan to test your connected agent.
+- **See what to fix** opens the result and suggests where to investigate. Change your agent where it is managed, then use **Retest the same recording** with a new version name. The result shows both actions on that WAV.
 
-[Open Live](https://kiski-baat.vercel.app/#live) to enter your own Sarvam key for drafting, Bulbul v4 Pro rendering, evaluation or the order sandbox. Each confirmed operation sends your key through the Vercel function to Sarvam. The sandbox makes fresh transcription and decision calls and plays a prerecorded reply for the selected action. Jaya inference runs locally only.
-
-To test your own agent, leave the key blank, enter Live and connect an authorized HTTPS sandbox that allows browser requests from `https://kiski-baat.vercel.app`. Use fictional data. Download new results before reloading. Switching to Demo clears the Sarvam key. The interface limits attempts per page to four drafts, three renders, four evaluations and four sandbox runs. Reloading resets these counters. Check your provider balance separately.
-
-### Create a scenario
-
-[Open the wizard](https://kiski-baat.vercel.app/#create) or choose **New scenario** in the case library.
-
-1. Start with an example, write your own dialogue, edit the current call, or use a paid AI draft.
-2. Name the call, choose two or three speakers and write three lines of Hindi or Hinglish.
-3. Choose a distinct voice for each person and an emotion for each line.
-4. Pick the correct action and explain why. The agent does not receive this answer.
-5. Review the call. Downloading the script is free. An exact library match opens the recording for free. Other hosted calls require Live mode and up to three Bulbul v4 Pro requests.
-
-You can resume the latest unfinished script in the same tab. Download it before reloading.
-
-### Read a decision
-
-Select **See AI decision** below the mixer. Saaras v4 transcribes the audio. Sarvam 105B reads the transcript and speaker labels with different instructions. The panel compares those choices against the scenario’s expected action. Select an instruction to inspect the prompt and see how the same rule performed on the original script. For a connected agent’s own response, use **Test this mix on an agent**.
-
-### Test a changed timing
-
-In the [mixer](https://kiski-baat.vercel.app/#studio), try **Original**, **Interrupt** or **Interrupt earlier**. Drag the green Voice 2 track or move the Earlier / Later slider. **Hear original** plays the unchanged call without losing your edit. **Reset** restores it. Expand **Precise timing & audio details** to enter an exact start time or adjust a third voice. Below the mixer, **Recalculate decisions** uses the exact edited WAV for a fresh Saaras transcript and Sarvam 105B decisions. The three original restaurant cases reuse the recorded script comparison. Previously evaluated timings load their results for free. New evaluations stay in this tab.
-
-**Test this mix on an agent** opens the agent screen with that recording selected, even without a prior evaluation. The original restaurant cases support the Thali desk sandbox. For other cases, choose your own HTTPS sandbox. Check the recording and click **Run one test**. Moving a voice never triggers a paid request.
+Calls and test results stay in the current tab. Save copies before reloading. Sarvam drafting, rendering and simulation ask for confirmation before using your credits.
 
 ## Current milestone
 
@@ -298,7 +277,7 @@ The retest uses separate files in `.local/retest-v4-final`, checks that each tur
 
 ## Deploy the hosted platform
 
-On the Mac with the completed benchmark artifacts and Lekha voice installed, run `python3 -m runner.platform_site`. Review the generated public library, audio and reports for publication, including any custom scenarios in the local studio. Deploy only the printed directory from the CLI. Link it to the existing Vercel project and run `vercel deploy --prod` there. No shared Sarvam key is required. Git pushes alone do not rebuild this deployment.
+Run `python3 -m runner.platform_site` and deploy only the printed directory. Link it to the existing Vercel project and run `vercel deploy --prod` there. The build publishes an empty workspace and uses each visitor’s key for confirmed Sarvam calls. Git pushes alone do not rebuild the deployment.
 
 ## Optional static Vercel replay
 

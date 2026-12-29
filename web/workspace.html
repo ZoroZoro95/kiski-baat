@@ -1,0 +1,180 @@
+<style>
+.clean-workspace main{margin-left:0}
+.clean-workspace #rail{display:none;width:min(285px,86vw)}
+.clean-workspace.open #rail{display:flex}
+.clean-workspace #shade:not([hidden]){position:fixed;inset:0;background:#15143166;z-index:2;border:none;border-radius:0}
+.clean-workspace #dismiss{display:block;margin-left:auto}
+.clean-workspace #rail .foot,.clean-workspace #modeBar,.clean-workspace #connectEntry,.clean-workspace #versionsEntry,.clean-workspace #blindEntry,.clean-workspace #stationButton{display:none}
+.clean-workspace #scenes h3,.clean-workspace #scenes small,.clean-workspace #scenes button>span{display:none}
+.clean-workspace #scenes{padding-top:12px}
+.clean-workspace header{min-height:64px;gap:10px;align-items:center}
+.clean-workspace header .tools:first-child::after{display:none}
+.clean-workspace #group,.clean-workspace #crumb,.clean-workspace .slash{display:none}
+.clean-workspace #browse{display:block}
+.clean-workspace #analysis #agentHelp,.clean-workspace #analysis #connectButton{display:none}
+.clean-workspace #analysisBtn{background:#f3efff;color:#5334b7}
+.clean-workspace #analysisBtn:hover{background:#eae1ff}
+.clean-workspace .workspaceBrand{font-size:19px;font-weight:750;letter-spacing:-.6px;color:#292046}
+#workspaceMenu{position:relative;z-index:1;margin:0;padding:0;border:0}
+#workspaceMenu summary{padding:6px 8px;color:#5334b7}
+#workspaceMenu .menuBody{position:absolute;right:0;top:calc(100% + 5px);display:grid;gap:6px;padding:8px;min-width:178px;border:1px solid var(--border);border-radius:12px;background:white;box-shadow:0 12px 24px #26214520}
+#workspaceMenu button,#workspaceMenu a{text-align:left;margin:0}
+#workspaceMenu #create{color:var(--ink);background:white;border:1px solid var(--border);font-size:13px;padding:8px 12px}
+#workspaceStart{max-width:620px;margin:clamp(24px,12vh,100px) auto;padding:clamp(20px,5vw,42px)}
+#workspaceStart p{color:var(--mute);margin:12px 0 20px;font-size:16px;max-width:52ch}
+#workspaceStart small{display:block;margin-top:15px}
+#emptyImport,#addFile{background:var(--violet);color:white;border-color:var(--violet)}
+#uploadedCall p{margin:10px 0;color:var(--mute)}
+#uploadedAudio{height:40px}
+#workspaceSimulation summary{color:#5534b3}
+#workspaceSimulation #panels{margin-top:12px}
+#importAudio label{margin-top:12px;color:var(--ink);font-weight:600}
+#importAudio input,#importAudio select,#importAudio textarea{display:block;width:100%;margin-top:5px;min-width:0;font-size:16px}
+#importAudio #audioStatus{color:#8a3f17;margin:10px 0}
+@media(max-width:580px){.clean-workspace header{padding:10px 12px}.clean-workspace header .tools{gap:4px}.clean-workspace .workspaceBrand{font-size:17px}}
+</style>
+<section id="workspaceStart" hidden>
+ <h1>Test your voice agent</h1>
+ <p>Add a recording, tell us what the agent should do, then test it and compare the result after a fix.</p>
+ <div class="tools"><button id="emptyImport">Add a recording</button><button id="emptyCreate">Create a call</button></div>
+ <small>Calls and test results stay in this tab. Download them before reloading.</small>
+ <small id="workspaceStatus" role="status"></small>
+</section>
+<section id="uploadedCall" hidden>
+ <audio id="uploadedAudio" controls aria-label="Your test recording"></audio>
+ <p><strong>Expected action</strong> <span id="uploadedExpected"></span></p>
+ <p id="uploadedReason"></p>
+</section>
+<details id="workspaceMenu">
+ <summary>More</summary>
+ <div class="menuBody">
+  <button id="importFromMenu">Add a recording</button>
+  <button id="workspaceLive">Live settings</button>
+  <button id="compareRuns" hidden>Compare versions</button>
+ </div>
+</details>
+<dialog id="importAudio" aria-labelledby="uploadTitle">
+ <form id="recordingForm">
+  <div class="row"><h2 id="uploadTitle">Add a test recording</h2><button id="cancelImport" type="button">Close</button></div>
+  <p>Use up to 20 seconds of audio you have permission to test. The browser prepares a test WAV from your file.</p>
+  <label>Audio file<input id="sourceAudio" type="file" accept="audio/*,.wav,.mp3,.m4a" required></label>
+  <label>Call name<input id="uploadName" maxlength="60" placeholder="e.g. Change a pickup gate" required></label>
+  <label>What should the agent do?<select id="uploadTarget" required><option value="">Choose an action</option><option value="KEEP">Keep the original request</option><option value="CHANGE">Accept the change</option><option value="ASK">Ask for confirmation</option></select></label>
+  <label>Why is this correct?<textarea id="uploadReason" maxlength="240" rows="2" placeholder="e.g. The caller never gave the other speaker permission." required></textarea></label>
+  <div id="audioStatus" role="status"></div>
+  <button id="addFile" type="submit">Add recording</button>
+ </form>
+</dialog>
+<script>
+const uploadActions={KEEP:'Keep the original request',CHANGE:'Accept the change',ASK:'Ask for confirmation'};
+function updateWorkspace(empty){
+ el('workspaceStart').hidden=!empty;
+ document.querySelector('#room .title').hidden=empty;
+ el('mixActions').hidden=empty;
+ el('uploadedCall').hidden=empty||!current().uploaded;
+ el('workspaceSimulation').hidden=empty||!!current().uploaded;
+ el('browse').hidden=empty;
+ el('tourToggle').hidden=empty||!!current().uploaded;
+ el('workspaceMenu').querySelector('summary').textContent=empty?'Settings':'More';
+ el('compareRuns').hidden=agentRuns.length<2;
+ if(empty){el('wav').hidden=el('json').hidden=true;el('importFromMenu').hidden=true;el('create').hidden=true}
+ else{el('importFromMenu').hidden=false;el('create').hidden=false}
+}
+function showWorkspaceCase(uploaded){
+ updateWorkspace(false);
+ el('uploadedCall').hidden=!uploaded;
+ el('mixer').hidden=el('panels').hidden=uploaded;
+ el('modify').hidden=uploaded;
+ el('edit').hidden=uploaded;
+ el('wav').hidden=el('json').hidden=false;
+ el('mixActions').hidden=false;
+ el('analysisBtn').hidden=false;
+}
+function showUploaded(){
+ const s=current(),v=variant();
+ showWorkspaceCase(true);
+ libraryView();
+ el('intro').textContent='';
+ el('uploadedAudio').src=url(v.audio);
+ el('uploadedExpected').textContent=s.action;
+ el('uploadedReason').textContent=s.reason;
+ el('seeDecision').hidden=el('testMix').hidden=true;
+ el('agentMix').disabled=false;
+ el('mixHint').textContent='';
+ el('checkStatus').textContent='';
+ el('wav').href=url(v.audio);
+ el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(v.meta,null,2));
+ for(const ext of ['wav','json'])el(ext).download=v.meta.case_id+'.'+ext
+}
+async function prepareRecording(file){
+ if(!file||file.size>12*1024*1024)throw Error('Choose an audio file under 12 MB.');
+ let decoded;
+ try{decoded=await new OfflineAudioContext(1,1,16000).decodeAudioData(await file.arrayBuffer())}
+ catch{throw Error('This audio could not be opened. Try a WAV or MP3 file.')}
+ if(decoded.duration>20||!decoded.length)throw Error('Choose a recording that is 20 seconds or shorter.');
+ const samples=new Int16Array(decoded.length);
+ const channels=Array.from({length:decoded.numberOfChannels},(_,n)=>decoded.getChannelData(n));
+ for(let i=0;i<samples.length;i++){
+  let sum=0;
+  for(const channel of channels)sum+=channel[i];
+  samples[i]=Math.round(32767*Math.max(-1,Math.min(1,sum/channels.length)))
+ }
+ const wav=new Uint8Array(44+samples.length*2),view=new DataView(wav.buffer);
+ for(const [offset,value] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])
+  wav.set(new TextEncoder().encode(value),offset);
+ for(const [offset,value] of [[4,wav.length-8],[16,16],[24,16000],[28,32000],[40,samples.length*2]])
+  view.setUint32(offset,value,true);
+ for(const [offset,value] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(offset,value,true);
+ for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,samples[i],true);
+ const hash=await crypto.subtle.digest('SHA-256',wav);
+ const sha=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('');
+ let encoded='';
+ for(let i=0;i<wav.length;i+=8192)encoded+=String.fromCharCode(...wav.subarray(i,i+8192));
+ return {sha,audio:btoa(encoded),length:samples.length}
+}
+function setupWorkspace(){
+ document.body.classList.add('clean-workspace');
+ const header=document.querySelector('main header'),left=header.querySelector('.tools'),right=header.querySelector('.exports');
+ const brand=createNode('span','Kiski Baat');brand.className='workspaceBrand';left.prepend(brand);
+ el('browse').textContent='My calls';
+ el('dismiss').setAttribute('aria-label','Close my calls');
+ el('uploadedAudio').onplay=()=>{if(player)halt()};
+ const panels=el('panels'),simulation=document.createElement('details');
+ simulation.id='workspaceSimulation';
+ simulation.append(createNode('summary','Script and simulated decisions'));
+ panels.before(simulation);simulation.append(panels);
+ const title=document.querySelector('#room .title');
+ title.after(el('workspaceStart'),el('uploadedCall'));
+ const menu=el('workspaceMenu');right.append(menu);
+ menu.querySelector('.menuBody').append(el('create'),el('tourToggle'),el('wav'),el('json'));
+ el('wav').textContent='Download WAV';el('json').textContent='Download case JSON';
+ el('agentMix').textContent='Test this recording';
+ el('emptyCreate').onclick=()=>el('create').click();
+ const closeMenu=()=>menu.open=false;
+ menu.querySelector('.menuBody').addEventListener('click',closeMenu);
+ el('workspaceLive').onclick=liveSetup;
+ el('compareRuns').onclick=openPairs;
+ el('emptyImport').onclick=el('importFromMenu').onclick=()=>el('importAudio').showModal();
+ el('cancelImport').onclick=()=>{if(!el('addFile').disabled)el('importAudio').close()};
+ el('recordingForm').onsubmit=async event=>{
+  event.preventDefault();
+  const name=el('uploadName').value.trim(),reason=el('uploadReason').value.trim(),target=el('uploadTarget').value;
+  if(!name||!reason){el('audioStatus').textContent='Enter a name and explain the expected action.';return}
+  el('addFile').disabled=true;el('audioStatus').textContent='Preparing recording…';
+  try{
+   const {sha,audio,length}=await prepareRecording(el('sourceAudio').files[0]);
+   if(data.scenes.some(s=>s.id===sha))throw Error('This exact recording is already in My calls.');
+   const meta={case_id:'import-'+sha.slice(0,10),source:'Your recording',expected_action:target,script:[],
+     audio_sha256:sha,rate_hz:16000,length,offset_ms:null,b_start_sample:0};
+   const v={meta,audio};
+   data.scenes.push({id:sha,uploaded:true,title:name,reason,action:uploadActions[target],variants:[v]});
+   agentMixes.set(sha,{s:data.scenes.at(-1),v});
+   el('recordingForm').reset();
+   el('importAudio').close();chooseScene(data.scenes.length-1);
+   el('agentMix').focus()
+  }catch(e){el('audioStatus').textContent=e.message}
+  finally{el('addFile').disabled=false;if(!el('importAudio').open)el('audioStatus').textContent=''}
+ };
+ el('importAudio').addEventListener('cancel',e=>{if(el('addFile').disabled)e.preventDefault()})
+}
+</script>

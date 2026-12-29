@@ -37,6 +37,7 @@
 .reviewGuide h3{margin:0 0 6px;text-transform:none;letter-spacing:0;color:#2d244e;font-size:15px}
 #analysis #fixCard{background:#f5f2fe;border-color:#e5ddfd}
 #analysis #fixRetest{font-weight:600;color:#4f388b}
+#analysis #retestCase{background:var(--violet);color:white;border-color:var(--violet)}
 #analysis #preview{height:38px;display:block}
 #analysis #lab{margin:16px 0 0;border:1px solid var(--border);background:white;padding:14px 18px;border-radius:12px}
 #analysis details summary{color:#5638b0;font-weight:650}
@@ -116,7 +117,7 @@
 <audio id="preview" controls aria-label="Listen to this recording"></audio>
 <div class="reviewGuide">
 <div><h3>What the evidence shows</h3><strong id="whyTitle"></strong><p id="whyText"></p></div>
-<div id="fixCard"><h3>What to try next</h3><p id="fixText"></p><p id="fixRetest"></p></div>
+<div id="fixCard"><h3 id="fixTitle">What to try next</h3><p id="fixText"></p><p id="fixRule" hidden></p><p id="fixRetest"></p><button id="retestCase" hidden>Retest the same recording →</button></div>
 </div>
 <details><summary>Inspect the script, transcript and test details</summary>
 <div id="finding"></div><div id="explain"></div>
@@ -184,20 +185,21 @@ function leaveAnalysis(){
  closePairs();
  closeConnection();
  loadID++;preview.pause();el('analysis').hidden=true;el('room').hidden=false;
- el('analysisBtn').hidden=!current();el('analysisBtn').textContent='Failure analysis';
+ el('analysisBtn').hidden=!current();el('analysisBtn').textContent=hosted?'Test results':'Failure analysis';
  el('wav').hidden=el('json').hidden=false;
  document.body.classList.remove('analysing');
  if(current())paint()
 }
 function agentOptions(){
  el('versionsEntry').hidden=agentRuns.length<2;
+ if(hosted)el('compareRuns').hidden=agentRuns.length<2;
  agentRuns.forEach((r,i)=>{
    if(!el('policy').querySelector('[value="run'+i+'"]'))el('policy').add(new Option(r.name,'run'+i));
  })
 }
 async function openAnalysis(){
  if(!el('analysis').hidden){leaveAnalysis();return}
- halt();audition.pause();toggleRail(false);
+ halt();audition.pause();if(hosted)el('uploadedAudio').pause();toggleRail(false);
  const epoch=++loadID,rows=[];
  const shaOf=async v=>{
    if(!v.meta.audio_sha256){
@@ -220,7 +222,7 @@ async function openAnalysis(){
    }
    for(const [pos,v] of s.variants.entries()){
      const m=v.meta;
-     await append(v,pos,records.get(recordKey(s.id,m.b_start_sample,m.c_start_sample)))
+     await append(v,pos,records.get(recordKey(s.id,m.b_start_sample,m.c_start_sample)),hosted)
    }
    for(const r of records.values()){
      if(r.scene!==s.id||seen.has(r.sha))continue;
@@ -396,7 +398,14 @@ function describeIssue(row){
    match:['The action matched','The recorded choice agrees with the expected action.'+(missing.length?' Some key words were missing in the transcript check.':''),'Try a different interruption timing to see whether the agent still makes the same decision.'],
    missing:['This recording has no result','There is no decision from the selected source for this recording.','Choose another result or open the recording in the mixer to test it.']
  };
- return guidance[d.kind]||guidance.unknown
+ const place={
+  recognition:'Speech recognition setup',audibility:'Audio and overlap',ownership:'Agent instructions',
+  speaker:'Speaker handling',policy:'Agent instructions',decision:'Agent instructions',
+  input:'Agent input',execution:'Action handler',invalid:'Response mapping',unknown:'Agent test logs'
+ }[d.kind];
+ const suggestion=['decision','unknown'].includes(d.kind)?
+  (d.kind==='unknown'?'If the agent heard the relevant words, try this rule. ':'Try this rule in your agent’s instructions. ')+rule:'';
+ return [...(guidance[d.kind]||guidance.unknown),place,suggestion]
 }
 function showDetails(row,scroll){
  preview.pause();el('drill').hidden=!row;
@@ -416,15 +425,22 @@ function showDetails(row,scroll){
  const status=row.action?(needsReview(row)?'Needs review':'Passed this test'):'Untested with this decision source';
  el('decision').textContent=friendlyTiming(row)+' · '+status;
  el('expectedReason').textContent=sceneData.reason;
- const [why,evidence,fix]=describeIssue(row);
+ const [why,evidence,fix,place,suggestion]=describeIssue(row);
  el('whyTitle').textContent=why;
  const original=visibleRows.find(r=>r.index===row.index&&r.pos===0);
  const timingEvidence=valid(original?.action)&&valid(row.action)&&original.action!==row.action?
   ' On the original recording, the agent chose “'+actionName(original.action)+'”.':'';
  el('whyText').textContent=evidence+timingEvidence;
+ el('fixTitle').textContent=place?'Start with '+place.toLowerCase():'What to try next';
  el('fixText').textContent=fix;
+ el('fixRule').hidden=!suggestion;el('fixRule').textContent=suggestion;
+ const source=sourceRun();
+ const retest=el('retestCase');
+ retest.hidden=!hosted;
+ retest.textContent=source&&row.action?'Retest the same recording →':'Test this recording →';
+ retest.onclick=()=>connectScreen(row.sha,source&&row.action?source:null);
  el('fixRetest').textContent=!needsReview(row)?'':
-   'After a fix, run the same recording again'+(sourceRun()?' under a new version name':'')+' and check whether the action matches.';
+   'Update your agent where you manage it. Use a new version name and retest this exact recording to see whether the fix worked.';
  displayFinding(el('finding'),row.diagnosis);
  preview.src=url(v.audio);
  el('explain').textContent=
@@ -434,8 +450,8 @@ function showDetails(row,scroll){
  const actual=sourceRun()?.results.find(r=>r.sha===row.sha);
  el('localDetail').hidden=!actual?.transcript&&!actual?.reply;
  el('localText').textContent=[actual?.transcript,actual?.reply].filter(Boolean).join(' → ');
- el('scriptView').textContent=m.script.map((line,i)=>(m.script_speakers||'AAB')[i]+'  '+line+(m.c_muted&&i===1?' (muted)':'')).join('\n');
- el('turnView').textContent=ev?.turns.map(t=>t.speaker+'  '+t.text).join('\n');
+ el('scriptView').textContent=m.script.map((line,i)=>(m.script_speakers||'AAB')[i]+'  '+line+(m.c_muted&&i===1?' (muted)':'')).join('\n')||'No script was added with this recording.';
+ el('turnView').textContent=ev?.turns.map(t=>t.speaker+'  '+t.text).join('\n')||'No Saaras transcript for this recording.';
  el('labels').textContent=!ev?'No separate Saaras evaluation for this mix.':(speakerGap(row)?'Saaras reference has incomplete speaker separation. ':'')+'Labels follow first appearance.';
  el('review').value=reviewOf(row.sha);
  el('jump').onclick=()=>{
@@ -467,7 +483,8 @@ el('agentHelp').onclick=()=>{
  if(selectedMix){el('singleMix').value=selectedMix;selectAudio()}
 };
 el('closeHelp').onclick=()=>el('agentPanel').hidden=true;
-el('pack').hidden=!hosted&&location.host!=='127.0.0.1:8767';
+if(hosted)el('pack').closest('li').hidden=true;
+else el('pack').hidden=location.host!=='127.0.0.1:8767';
 el('importFile').onchange=async e=>{
  try{
    const file=e.target.files[0];if(!file)return;
