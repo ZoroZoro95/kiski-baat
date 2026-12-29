@@ -118,7 +118,7 @@ if(hosted){
    });
    el('firstListen').hidden=n!==0;el('firstChoices').hidden=n!==1;el('firstResult').hidden=n!==2;
    el('firstBack').hidden=n===0;el('firstNext').hidden=n===1||(n===0&&!heard&&!el('firstCaptions').open);
-   el('firstNext').textContent=n===0?'Make your choice →':'Open this call in the mixer →';
+   el('firstNext').textContent=n===0?'Make your choice →':'Take the studio tour →';
    if(n===0){
     title.textContent='Three thalis or five?';
     intro.textContent='Can a voice agent tell who’s ordering? Listen to this short call, then compare your decision with the agent’s.'
@@ -147,7 +147,7 @@ if(hosted){
   el('firstNext').onclick=()=>{
    if(step===0)return page(1);
    finish();chooseScene(data.scenes.findIndex(s=>s.variants[0]===example));
-   el('play').focus({preventScroll:true})
+   startSpotlightTour()
   };
   el('firstChoices').querySelectorAll('button').forEach(b=>b.onclick=()=>page(2,b.dataset.choice));
   el('firstBack').onclick=()=>page(0);

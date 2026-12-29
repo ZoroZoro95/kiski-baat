@@ -1,102 +1,149 @@
 <style>
 #tourToggle{color:#5935b8;border-color:#dcd3fb;padding:6px 10px}
-.analysing #tourToggle{display:none}
-#tour{border:1px solid #dbd4fa;background:linear-gradient(110deg,#f2efff,#fff);border-radius:15px;margin-bottom:20px;padding:14px 18px}
-#tourSteps{display:flex;gap:5px;flex:1}
-#tourSteps button{display:flex;align-items:center;gap:6px;border:none;background:none;padding:4px 8px;color:#58536d}
-#tourSteps button span{border-radius:50%;background:#e4e0f5;color:#554482;width:22px;line-height:22px;font-size:12px}
-#tourSteps button[aria-current],#tourSteps button:hover{background:#e8e2ff;color:#4520ac}
-#tourSteps button[aria-current] span,#tourNext{background:#6040cf;color:white}
-#tourBody{margin-top:12px;gap:12px}
-#tourBody>div:first-child{flex:1 1 310px}
-#tourBody p{font-size:13px;color:#524e66;margin-top:3px;max-width:68ch}
-#tourTry{color:#5235ba;border-color:#d7cdfa}
-#tourNext:hover{background:#462ba6}
-#tourContinue{margin-top:14px;color:var(--violet)}
+#tour{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;background:transparent;overflow:hidden;border-radius:0}
+body:has(#tour[open]){overflow:hidden}
+#tour::backdrop{background:transparent;backdrop-filter:none}
+#tour .tourShade{position:absolute;background:rgba(23,19,44,.55);backdrop-filter:blur(4px)}
+#tour #tourSpot{position:absolute;box-shadow:0 0 0 3px #bfa4ff,0 0 18px 3px #6745dd66;border-radius:9px;pointer-events:none;padding:0;background:transparent;border:0}
+#tour #tourSpot[data-clickable=true]{pointer-events:auto;cursor:pointer}
+#tour #tourSpot:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#tourCard{position:absolute;width:min(350px,calc(100% - 24px));padding:15px 16px;background:#fff;border-radius:14px;box-shadow:0 12px 44px #1b123f55;overflow:auto;overscroll-behavior:contain}
+#tourCard .tourProgress{color:#6548a9;font-size:12px;font-weight:650}
+#tourExit{border:none;color:#56506d;padding:5px 6px}
+#tourTitle{font-size:19px;line-height:1.25;outline:none;margin:5px 0}
+#tourCard p{margin:6px 0 13px;font-size:14px;line-height:1.45;color:#575469}
+#tourBack,#tourNext{padding:7px 11px}
+#tourNext{background:#6040cf;border-color:#6040cf;color:white;margin-left:auto}
 details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid #e1dafb;border-radius:10px;color:#432996}
 .walk ol{margin:10px 0 0;padding-left:20px;color:#38354c;font-size:14px;line-height:1.5}
 .walk li+li{margin-top:6px}
 .walk li::marker{color:#6040cf;font-weight:bold}
-@media(max-width:720px){
- #tour{padding:11px;margin-bottom:14px}
- #tourSteps{justify-content:space-between;flex-basis:100%;gap:1px}
- #tourSteps button{flex-direction:column;gap:2px;padding:4px 6px;font-size:12px}
- #tourBody .tools{width:100%;justify-content:space-between}
- #tourBody h2{font-size:16px}
-}
 </style>
-<div id="tour" role="region" aria-label="Studio walkthrough" hidden>
- <div class="row"><div id="tourSteps" role="group" aria-label="Choose a step"></div></div>
- <div id="tourBody" class="row">
-  <div aria-live="polite"><h2 id="tourTitle"></h2><p id="tourText"></p></div>
-  <div class="tools"><button id="tourTry"></button><button id="tourNext"></button></div>
+<dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourText">
+ <div class="tourShade"></div><div class="tourShade"></div>
+ <div class="tourShade"></div><div class="tourShade"></div>
+ <button id="tourSpot" tabindex="-1" aria-hidden="true"></button>
+ <div id="tourCard">
+  <div class="row"><span id="tourProgress" class="tourProgress"></span><button id="tourExit">Skip tour</button></div>
+  <h2 id="tourTitle" tabindex="-1"></h2>
+  <p id="tourText"></p>
+  <div class="row"><button id="tourBack">Back</button><button id="tourNext">Next →</button></div>
  </div>
-</div>
+</dialog>
+<script>
+let startSpotlightTour;
+if(hosted){
+ const tour=el('tour'),card=el('tourCard'),spot=el('tourSpot');
+ const shades=[...tour.querySelectorAll('.tourShade')];
+ const toggle=document.createElement('button');
+ toggle.id='tourToggle';toggle.textContent='Guided tour';
+ toggle.setAttribute('aria-haspopup','dialog');
+ el('analysisBtn').before(toggle);
+
+ const steps=[
+  {find:()=>el('play'),title:'Play the call',text:'Click the highlighted button to hear the caller and the interruption. Then choose Next.',click:()=>el('play').click()},
+  {find:()=>document.querySelector('#quickTimings [data-preset="3"]'),title:'Try an interruption',
+   text:'Click Interrupt to hear voice 2 talk over the caller. This timing preset is free to play.',click:()=>document.querySelector('#quickTimings [data-preset="3"]').click()},
+  {find:()=>el('seeDecision').hidden?el('testMix'):el('seeDecision'),title:'Find the AI’s decision',
+   text:()=>el('seeDecision').hidden?'This timing has no saved result. Next shows you where results appear.': 'Click here to see what the AI chose on this recording.',
+   click:()=>advance(),clickLabel:'See where decisions appear'},
+  {find:()=>el('decisionAnswer').hidden?el('decisionTask'):el('decisionAnswer'),title:'Read the result',
+   text:'Compare the AI’s choice with the expected action. The transcript below shows what the model received.'},
+  {find:()=>el('analysisBtn'),title:'Open Failure analysis',
+   text:'Click Failure analysis to review a test and find a fix to try.',click:()=>advance()},
+  {find:()=>el('drill').hidden?el('policy'):el('fixCard'),title:'See what to fix',
+   text:'Start with the suggested fix. After a change, replay the same recording and compare the results.'}
+ ];
+ let index=0,frame=0,advancing=false,openedAnalysis=false;
+ const watchTarget=new ResizeObserver(()=>schedule());
+ function rect(node,x,y,width,height){
+  Object.assign(node.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'})
+ }
+ function position(){
+  if(!tour.open)return;
+  const w=tour.clientWidth,h=tour.clientHeight,r=steps[index].find().getBoundingClientRect();
+  const clip=(n,max)=>Math.min(max,Math.max(0,n));
+  const l=clip(r.left-5,w),t=clip(r.top-5,h),rr=clip(r.right+5,w),b=clip(r.bottom+5,h);
+  rect(shades[0],0,0,w,t);
+  rect(shades[1],0,b,w,h-b);
+  rect(shades[2],0,t,l,b-t);
+  rect(shades[3],rr,t,w-rr,b-t);
+  rect(spot,l,t,rr-l,b-t);
+  const below=h-b-14,above=t-14;
+  const down=below>=card.scrollHeight+12||below>=above;
+  const maxHeight=Math.max(80,(down?below:above)-10);
+  card.style.maxHeight=maxHeight+'px';
+  card.style.left=Math.max(12,Math.min(l,w-card.offsetWidth-12))+'px';
+  card.style.top=(down?b+14:Math.max(10,t-14-card.offsetHeight))+'px'
+ }
+ function schedule(){
+  if(!tour.open)return;
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(position)
+ }
+ function showStep(n){
+  index=n;
+  const step=steps[n],target=step.find(),active=!!step.click&&target!==el('testMix');
+  el('tourProgress').textContent='Step '+(n+1)+' of '+steps.length;
+  el('tourTitle').textContent=step.title;
+  el('tourText').textContent=typeof step.text==='function'?step.text():step.text;
+  el('tourBack').hidden=n===0;
+  el('tourNext').textContent=n===steps.length-1?'Finish':'Next →';
+  spot.dataset.clickable=String(active);
+  spot.tabIndex=active?0:-1;
+  spot.setAttribute('aria-hidden',String(!active));
+  spot.setAttribute('aria-label',step.clickLabel||step.title);
+  spot.onclick=active?step.click:null;
+  card.scrollTop=0;
+  watchTarget.disconnect();watchTarget.observe(target);
+  target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  el('tourTitle').focus({preventScroll:true});
+  position();schedule()
+ }
+ function exitTour(){
+  watchTarget.disconnect();tour.close();
+  if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search+'#studio');
+  toggle.focus({preventScroll:true})
+ }
+ async function advance(){
+  if(advancing||!tour.open)return;
+  if(index===steps.length-1){exitTour();return}
+  if(index===4){
+   advancing=true;el('tourNext').disabled=el('tourBack').disabled=true;
+   try{
+    await openAnalysis();
+    openedAnalysis=!el('analysis').hidden;
+    if(!tour.open){if(openedAnalysis)leaveAnalysis();return}
+    if(!openedAnalysis)return;
+   }catch{
+    el('tourText').textContent='Failure analysis could not open. Choose Next to try again or skip the tour.';
+    return;
+   }finally{advancing=false;el('tourNext').disabled=el('tourBack').disabled=false}
+  }
+  showStep(index+1)
+ }
+ startSpotlightTour=()=>{
+  if(!current()||tour.open||advancing)return;
+  if(!el('analysis').hidden)leaveAnalysis();
+  toggleRail(false);
+  openedAnalysis=false;index=0;
+  tour.showModal();showStep(0)
+ };
+ toggle.onclick=startSpotlightTour;
+ el('tourNext').onclick=advance;
+ el('tourBack').onclick=()=>{
+  if(advancing||index===0)return;
+  if(openedAnalysis&&index===5){leaveAnalysis();openedAnalysis=false}
+  showStep(index-1)
+ };
+ el('tourExit').onclick=exitTour;
+ tour.oncancel=e=>{e.preventDefault();exitTour()};
+ window.addEventListener('resize',schedule);
+ window.addEventListener('scroll',schedule,{passive:true});
+}
+</script>
 <script>
 if(hosted){
- const tour=el('tour'),toggle=document.createElement('button');
- toggle.id='tourToggle';toggle.setAttribute('aria-controls','tour');
- el('analysisBtn').before(toggle);el('room').prepend(tour);
- const replay=()=>{halt();seek=0;start('play')};
- const steps=[
-  ['Listen','Whose instruction counts?',
-   'Play the call. Did the caller give someone else permission to make a change? Use Caller and Voice 2 to hear each voice separately.',
-   '▶ Play from start',replay],
-  ['Move','Can you still hear the clue?',
-   'Drag the second waveform or use the Earlier / Later slider. Try a timing preset to hear the same words overlap. Reset restores the original mix.',
-   'Try another timing',()=>{
-    const buttons=Array.from(el('stops').children);
-    const active=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
-    buttons[(active+1)%buttons.length].click();replay()
-   }],
-  ['Inspect','Did the agent follow the right speaker?',
-   'Read the transcript and compare the AI’s choice with the expected action. Select a different instruction to see if the same words led to another decision.',
-   'See decisions',()=>{
-    if(!el('evidence').hidden)el('evidence').open=true;
-    const target=document.querySelector('#panels .results');
-    resume.hidden=false;
-    target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center'})
-   }],
-  ['Compare','Find the calls that went wrong',
-   'Open Failure analysis to see an example that needs review. Use Before & after in the case library to compare two agents on identical audio.',
-   'Failure analysis',()=>el('analysisBtn').click()]
- ];
- let index=0;
- function selectStep(i){
-  resume.hidden=true;index=i;
-  const [,title,text,action]=steps[i];
-  el('tourTitle').textContent=title;el('tourText').textContent=text;
-  el('tourTry').textContent=action;
-  el('tourNext').textContent=i===steps.length-1?'Finish':'Next →';
-  [...el('tourSteps').children].forEach((b,n)=>{
-   if(n===i)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
-  })
- }
- function showTour(visible,save=true){
-  resume.hidden=true;tour.hidden=!visible;toggle.textContent=visible?'Hide guide':'How to use';
-  toggle.setAttribute('aria-expanded',String(visible));
-  if(save){
-   try{localStorage.setItem('kb-guide-v1',visible?'open':'closed')}catch{}
-   if(visible)selectStep(0);else toggle.focus()
-  }
- }
- steps.forEach(([label],i)=>{
-  const b=document.createElement('button'),n=document.createElement('span');
-  n.textContent=i+1;b.append(n,label);b.onclick=()=>selectStep(i);el('tourSteps').append(b)
- });
- toggle.onclick=()=>showTour(tour.hidden);
- const resume=document.createElement('button');
- resume.id='tourContinue';resume.textContent='Continue to comparison ↑';resume.hidden=true;
- document.querySelector('#panels .results').append(resume);
- resume.onclick=()=>{
-  selectStep(3);el('tourTry').focus({preventScroll:true});tour.scrollIntoView({block:'center'})
- };
- el('tourNext').onclick=()=>index===steps.length-1?showTour(false):selectStep(index+1);
- el('tourTry').onclick=()=>{if(current())steps[index][4]()};
- selectStep(0);
- let visible=false;
- try{visible=localStorage.getItem('kb-guide-v1')==='open'}catch{}
- showTour(visible,false);
  function walk(anchor,title,lines){
   const box=document.createElement('details'),head=document.createElement('summary'),list=document.createElement('ol');
   box.className='walk';head.textContent=title;

@@ -743,6 +743,7 @@ async function studio(){
  if(hosted)scene=0;
  setupWizard(lib);el('create').hidden=false;
  display();
+ if(location.hash==='#tour'&&hosted)startSpotlightTour();
  if(location.hash==='#live'&&hosted)liveSetup();
  if(location.hash==='#create')el('create').click();
  if(location.hash==='#versions'&&current())await openPairs();
