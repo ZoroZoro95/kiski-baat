@@ -138,6 +138,7 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <button id="create" hidden>＋ New scenario</button>
 <button id="connectEntry" hidden>Connect your agent</button>
 <button id="versionsEntry" hidden>Before &amp; after</button>
+<button id="blindEntry" hidden>Blind test · Wedding crew</button>
 <button id="stationButton" hidden>Long calls · Jaya</button>
 <div class="row library">Case library <span id="amount"></span></div>
 <nav id="scenes" aria-label="Case library"></nav>
@@ -614,6 +615,10 @@ async function studio(){
  agentOptions();
  scriptControls=lib.controls;
  revisedAvailable=lib.revised;
+ el('blindEntry').hidden=!lib.blind&&!lib.blindPro;
+ el('blindSource').options[0].disabled=!lib.blindPro;
+ el('blindSource').options[1].disabled=!lib.blind;
+ el('blindSource').value=lib.blindPro?'/holdout-pro':'/holdout';
  el('stationButton').hidden=!lib.station;
  connection.orders=lib.orders;connection.remaining=lib.remaining.checks;
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
@@ -644,6 +649,7 @@ async function studio(){
    const i=agentRuns.findIndex(r=>r.name==='Jaya · station desk v2');
    if(i>=0){el('policy').value='run'+i;renderAnalysis()}
  }
+ if(location.hash==='#blind'&&(lib.blind||lib.blindPro))await openBlind();
  if(location.hash==='#station'&&lib.station)await openStation();
  if(location.hash==='#connect'&&current())await connectScreen()
 }

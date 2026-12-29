@@ -217,3 +217,23 @@ Open [Before & after](http://127.0.0.1:8767/#versions) to compare two recorded v
 V3 keeps Whisper Hindi and Qwen unchanged. A restaurant-specific rule layer checks ownership, handoffs and uncertainty before committing a mock cart action. For selected unclear requests, Whisper gets a second pass over the final 1.7 seconds with a Hindi restaurant glossary. The guard receives transcripts and current cart quantity. It has no access to scripts, scenario IDs, timing settings or target actions. Overrides and clarification questions use standard Hindi replies. The trace preserves Qwen's proposed action, the final decision and any second transcript.
 
 This is a development-set regression test. The rules were tuned on these calls. A match measures cart decisions only and cannot establish speaker identity or speech quality. Use unseen calls to estimate generalization. Run the test suites with `node --test tests/*.test.js` and `python3 -m unittest discover -s tests -q`.
+
+## Wedding crew blind test
+
+Open [Blind test](http://127.0.0.1:8767/#blind) in the local studio. Choose the caller voices, scenario, timing and Jaya version. Select a transcript line to seek. The player combines recorded caller audio with the actual synthesized replies and 350 ms playback gaps.
+
+Six previously unused scripts cover separate groups, delegated authority and ambiguous interruptions. Each script has two timings. The second caller starts 320 ms after the first clip ends or 850 ms before it ends, after trimming. The opening order and the second caller's words stay fixed within a voice set. Each agent starts with fresh history and receives only the opening WAV and then the mixed WAV. The target applies to the second decision. Opening replies are available for inspection. These are repeated measurements on six situations, not twelve independent scripts.
+
+The holdout runner checks the hashes of the Jaya adapters from commit 9fe22fb and the upstream agent file. The audio builder seals the answer key before replay. The scorer requires both versions to finish and checks the input hashes. This is an internal test with scripted labels, without an independent human judge. Control access to the local files if evaluator isolation is needed.
+
+After setting up Jaya, preview with `python3 -m runner.holdout_audio`. On a new installation only, `python3 -m runner.holdout_pro --paid` generates eight Pro clips and seals the Pro suite. This is a separate paid batch. An attempt marker prevents retry after failure. Existing sealed suites need no synthesis. The following commands run the local evaluations.
+
+```sh
+.local/jaya-env/bin/python -m runner.holdout v2 --pro
+.local/jaya-env/bin/python -m runner.holdout v3 --pro
+python3 -m runner.holdout score --pro
+```
+
+The optional local comparison uses piper-tts 1.9.3 and scipy. Place [Priyamvada](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/priyamvada/medium) and [Rohan](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/rohan/medium) medium ONNX files and their JSON configs under `.local/blind/models`. Review their model cards before use. Run `python -m runner.holdout_voice` in that environment, then `python3 -m runner.holdout_audio --seal` and the same evaluation commands without `--pro`. Piper varies speed, level and pauses. Bulbul uses delivery tags. The two sets share scripts but differ in voices, duration and pronunciation, so a score difference cannot isolate expressiveness.
+
+Local outputs are under `.local/blind-pro` and `.local/blind`. Each has a compact summary.json and a report.json with audio. Keep recordings, model files and private traces out of Git.
