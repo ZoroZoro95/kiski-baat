@@ -150,6 +150,7 @@ function closeConnection(){
 }
 function exitWizard(){
  if(connection.busy)return;
+ if(hosted)workspaceTourEvent('stop');
  closeConnection();
  if(connection.fromRoom)leaveAnalysis()
 }
@@ -265,6 +266,7 @@ async function connectScreen(wanted=null,previous=null){
   }else el('manualName').value=previous.name.slice(0,60)+' revised';
   el('routes').querySelector('[data-route="'+route+'"]').click()
  }
+ if(hosted)workspaceTourEvent(previous?'retest-opened':'connect-opened')
 }
 function trace(run,result,origin){
  connection.run=run;
@@ -370,7 +372,8 @@ el('runAgent').onclick=async()=>{
   agentOptions();
   const source=manual()?'Entered by you':recorded?'Recorded run':own()?'Reported by your endpoint':'Live Sarvam test';
   trace(run,result,source+' · '+run.name);
-  connectPage(3)
+  connectPage(3);
+  if(hosted)workspaceTourEvent(connection.previous?'comparison-saved':'test-saved')
  }catch(err){
   const message=err.name==='TimeoutError'?'The agent did not reply within 60 seconds.':
    err instanceof TypeError?'Connection failed. Check your URL and browser access settings.':err.message;
@@ -392,7 +395,8 @@ el('viewScore').onclick=()=>{
  selectedMix=chosen().sha;
  el('policy').value='run'+agentRuns.indexOf(connection.run);
  el('setting').value=el('reviewFilter').value='';
- closeConnection();renderAnalysis();el('summary').scrollIntoView({block:'start'})
+ closeConnection();renderAnalysis();el('summary').scrollIntoView({block:'start'});
+ if(hosted)workspaceTourEvent('results-opened')
 };
 for(const btn of el('routes').querySelectorAll('button'))btn.onclick=()=>{
  connection.route=btn.dataset.route;

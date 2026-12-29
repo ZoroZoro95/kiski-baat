@@ -750,7 +750,9 @@ async function studio(){
  setupWizard(lib);el('create').hidden=false;
  if(hosted)setupWorkspace();
  display();
- if(location.hash==='#tour'&&hosted&&current()?.draft)startSpotlightTour();
+ if(hosted&&(location.hash==='#tour'||!location.hash&&!current())){
+   startSpotlightTour(location.hash!=='#tour')
+ }
  if(location.hash==='#live'&&hosted)liveSetup();
  if(location.hash==='#create')el('create').click();
  if(location.hash==='#versions'&&current())await openPairs();

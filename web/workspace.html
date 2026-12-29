@@ -22,6 +22,7 @@
 #workspaceMenu #create{color:var(--ink);background:white;border:1px solid var(--border);font-size:13px;padding:8px 12px}
 #workspaceStart{max-width:620px;margin:clamp(24px,12vh,100px) auto;padding:clamp(20px,5vw,42px)}
 #workspaceStart p{color:var(--mute);margin:12px 0 20px;font-size:16px;max-width:52ch}
+#emptyTour{margin-top:12px;color:#5534b3}
 #workspaceStart small{display:block;margin-top:15px}
 #emptyImport,#addFile{background:var(--violet);color:white;border-color:var(--violet)}
 #uploadedCall p{margin:10px 0;color:var(--mute)}
@@ -37,6 +38,7 @@
  <h1>Test your voice agent</h1>
  <p>Add a recording, tell us what the agent should do, then test it and compare the result after a fix.</p>
  <div class="tools"><button id="emptyImport">Add a recording</button><button id="emptyCreate">Create a call</button></div>
+ <button id="emptyTour">Guided tour</button>
  <small>Calls and test results stay in this tab. Download them before reloading.</small>
  <small id="workspaceStatus" role="status"></small>
 </section>
@@ -74,7 +76,7 @@ function updateWorkspace(empty){
  el('uploadedCall').hidden=empty||!current().uploaded;
  el('workspaceSimulation').hidden=empty||!!current().uploaded;
  el('browse').hidden=empty;
- el('tourToggle').hidden=empty||!!current().uploaded;
+ el('tourToggle').hidden=empty;
  el('workspaceMenu').querySelector('summary').textContent=empty?'Settings':'More';
  el('compareRuns').hidden=agentRuns.length<2;
  if(empty){el('wav').hidden=el('json').hidden=true;el('importFromMenu').hidden=true;el('create').hidden=true}
@@ -150,12 +152,17 @@ function setupWorkspace(){
  el('wav').textContent='Download WAV';el('json').textContent='Download case JSON';
  el('agentMix').textContent='Test this recording';
  el('emptyCreate').onclick=()=>el('create').click();
+ el('emptyTour').onclick=()=>startSpotlightTour();
  const closeMenu=()=>menu.open=false;
  menu.querySelector('.menuBody').addEventListener('click',closeMenu);
  el('workspaceLive').onclick=liveSetup;
  el('compareRuns').onclick=openPairs;
  el('emptyImport').onclick=el('importFromMenu').onclick=()=>el('importAudio').showModal();
- el('cancelImport').onclick=()=>{if(!el('addFile').disabled)el('importAudio').close()};
+ el('cancelImport').onclick=()=>{
+  if(el('addFile').disabled)return;
+  workspaceTourEvent('stop');
+  el('importAudio').close()
+ };
  el('recordingForm').onsubmit=async event=>{
   event.preventDefault();
   const name=el('uploadName').value.trim(),reason=el('uploadReason').value.trim(),target=el('uploadTarget').value;
@@ -171,10 +178,13 @@ function setupWorkspace(){
    agentMixes.set(sha,{s:data.scenes.at(-1),v});
    el('recordingForm').reset();
    el('importAudio').close();chooseScene(data.scenes.length-1);
-   el('agentMix').focus()
+   el('agentMix').focus();workspaceTourEvent('recording-added')
   }catch(e){el('audioStatus').textContent=e.message}
   finally{el('addFile').disabled=false;if(!el('importAudio').open)el('audioStatus').textContent=''}
  };
- el('importAudio').addEventListener('cancel',e=>{if(el('addFile').disabled)e.preventDefault()})
+ el('importAudio').addEventListener('cancel',e=>{
+  if(el('addFile').disabled)e.preventDefault();
+  else workspaceTourEvent('stop')
+ })
 }
 </script>

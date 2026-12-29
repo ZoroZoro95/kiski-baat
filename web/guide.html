@@ -32,6 +32,7 @@ details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid
 </dialog>
 <script>
 let startSpotlightTour;
+let workspaceTourEvent=()=>{};
 if(hosted){
  const tour=el('tour'),card=el('tourCard'),spot=el('tourSpot');
  const shades=[...tour.querySelectorAll('.tourShade')];
@@ -40,28 +41,49 @@ if(hosted){
  toggle.setAttribute('aria-haspopup','dialog');
  el('analysisBtn').before(toggle);
 
- const steps=[
-  {find:()=>el('play'),title:'Play the call',text:'Click the highlighted button to hear the caller and the interruption. Then choose Next.',click:()=>el('play').click()},
-  {find:()=>document.querySelector('#quickTimings [data-preset="3"]'),title:'Try an interruption',
-   text:'Click Interrupt to hear voice 2 talk over the caller. This timing preset is free to play.',click:()=>document.querySelector('#quickTimings [data-preset="3"]').click()},
-  {find:()=>el('seeDecision').hidden?el('testMix'):el('seeDecision'),title:'Find the AI’s decision',
-   text:()=>el('seeDecision').hidden?'This timing has no saved result. Next shows you where results appear.': 'Click here to see what the AI chose on this recording.',
-   click:()=>advance(),clickLabel:'See where decisions appear'},
-  {find:()=>el('decisionAnswer').hidden?el('decisionTask'):el('decisionAnswer'),title:'Read the result',
-   text:'Compare the AI’s choice with the expected action. The transcript below shows what the model received.'},
-  {find:()=>el('analysisBtn'),title:'Open Test results',
-   text:'Click Test results to review a test and find a fix to try.',click:()=>advance()},
-  {find:()=>el('drill').hidden?el('policy'):el('fixCard'),title:'See what to fix',
-   text:'Start with the suggested fix. After a change, replay the same recording and compare the results.'}
- ];
- let index=0,frame=0,advancing=false,openedAnalysis=false;
+ const steps={
+  add:{number:1,target:'#emptyImport',title:'Start with your recording',next:'Open recording form →',
+   text:'Click Add a recording. You can use a short test call you already have.',
+   action:()=>{closeSpotlight();el('emptyImport').click();showStep('details')}},
+  details:{number:2,target:'#sourceAudio',title:'Tell us what should happen',next:'Fill in recording details →',
+   text:'Choose an audio file up to 20 seconds. Name the call, pick the expected action, and explain why. Then click Add recording.',
+   action:()=>pauseFor('recording-added')},
+  test:{number:3,target:'#agentMix',title:'Test this recording',next:'Choose how to test →',
+   text:'Play your recording if you want to check it first. When you’re ready, open the test wizard.',
+   action:()=>pauseFor('connect-opened',()=>el('agentMix').click())},
+  method:{number:4,target:'[data-route="manual"]',title:'Choose how to test',next:'Choose a method →',
+   text:'Test by hand to download the WAV, try it in your agent’s sandbox, and log what it did. Choose Next to use an HTTPS test URL instead.',
+   action:()=>pauseFor('test-saved'),
+   activate:()=>pauseFor('test-saved',()=>document.querySelector('[data-route="manual"]').click())},
+  results:{number:5,target:'#viewScore',title:'Open the test result',next:'View the result →',
+   text:'See the expected action and what your agent did. Open the test result to review the evidence and see where to investigate.',
+   action:()=>pauseFor('results-opened',()=>el('viewScore').click())},
+  fix:{number:6,target:'#fixTitle',title:'Make a change in your agent',next:'Next →',
+   text:()=>el('decision').textContent.includes('Passed this test')?
+    'This test passed. If you’re checking a revised version, you can still compare it on this same recording.':
+    (el('fixRule').hidden?el('fixText'):el('fixRule')).textContent+
+    ' Make the change where you manage your agent, then come back and retest.',
+   action:()=>showStep('retest')},
+  retest:{number:7,target:'#retestCase',title:'Use the same audio',next:'Open the retest →',back:'fix',
+   text:'Retest the same recording keeps the audio fixed. That lets you see what changed after your fix.',
+   action:()=>pauseFor('retest-opened',()=>el('retestCase').click())},
+  version:{number:8,target:'#connectNext',title:'Test your revised version',next:'Enter the new version →',
+   text:'Continue with this recording. Give your revised agent a new version name, then run or log the test as you did before.',
+   action:()=>pauseFor('comparison-saved',()=>el('connectNext').click())},
+  compare:{number:9,target:'#repairComparison',title:'Compare before and after',next:'Finish',
+   text:'Both choices came from the same WAV. Check whether the revised agent now matches the expected action.',
+   action:()=>exitTour()}
+ };
+ const nextAfter={ 'recording-added':'test', 'connect-opened':'method', 'test-saved':'results',
+  'results-opened':'fix', 'retest-opened':'version', 'comparison-saved':'compare' };
+ let step,waiting=null,frame=0;
  const watchTarget=new ResizeObserver(()=>schedule());
  function rect(node,x,y,width,height){
   Object.assign(node.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'})
  }
  function position(){
   if(!tour.open)return;
-  const w=tour.clientWidth,h=tour.clientHeight,r=steps[index].find().getBoundingClientRect();
+  const w=tour.clientWidth,h=tour.clientHeight,r=document.querySelector(step.target).getBoundingClientRect();
   const clip=(n,max)=>Math.min(max,Math.max(0,n));
   const l=clip(r.left-5,w),t=clip(r.top-5,h),rr=clip(r.right+5,w),b=clip(r.bottom+5,h);
   rect(shades[0],0,0,w,t);
@@ -81,66 +103,69 @@ if(hosted){
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(position)
  }
- function showStep(n){
-  index=n;
-  if(n===3)el('workspaceSimulation').open=true;
-  const step=steps[n],target=step.find(),active=!!step.click&&target!==el('testMix');
-  el('tourProgress').textContent='Step '+(n+1)+' of '+steps.length;
+ function showStep(key){
+  const next=steps[key],target=document.querySelector(next.target);
+  if(!target?.getClientRects().length){exitTour();return}
+  step=next;
+  if(!tour.open)tour.showModal();
+  el('tourProgress').textContent='Step '+step.number+' of '+Object.keys(steps).length;
   el('tourTitle').textContent=step.title;
   el('tourText').textContent=typeof step.text==='function'?step.text():step.text;
-  el('tourBack').hidden=n===0;
-  el('tourNext').textContent=n===steps.length-1?'Finish':'Next →';
-  spot.dataset.clickable=String(active);
-  spot.tabIndex=active?0:-1;
-  spot.setAttribute('aria-hidden',String(!active));
-  spot.setAttribute('aria-label',step.clickLabel||step.title);
-  spot.onclick=active?step.click:null;
+  el('tourBack').hidden=!step.back;
+  el('tourNext').textContent=step.next;
+  const clickable=!['details','fix','compare'].includes(key);
+  spot.dataset.clickable=String(clickable);
+  spot.tabIndex=clickable?0:-1;
+  spot.setAttribute('aria-hidden',String(!clickable));
+  spot.setAttribute('aria-label',target.getAttribute('aria-label')||target.textContent.trim()||step.next);
+  spot.onclick=clickable?(step.activate||step.action):null;
   card.scrollTop=0;
   watchTarget.disconnect();watchTarget.observe(target);
   target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
   el('tourTitle').focus({preventScroll:true});
   position();schedule()
  }
+ function closeSpotlight(){
+  watchTarget.disconnect();
+  if(tour.open)tour.close()
+ }
+ function pauseFor(event,action){
+  waiting=event;
+  closeSpotlight();
+  if(action)action();
+ }
  function exitTour(){
-  watchTarget.disconnect();tour.close();
-  if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search+'#studio');
-  toggle.focus({preventScroll:true})
+  waiting=null;
+  closeSpotlight();
+  if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search+'#studio')
  }
- async function advance(){
-  if(advancing||!tour.open)return;
-  if(index===steps.length-1){exitTour();return}
-  if(index===4){
-   advancing=true;el('tourNext').disabled=el('tourBack').disabled=true;
-   try{
-    await openAnalysis();
-    openedAnalysis=!el('analysis').hidden;
-    if(!tour.open){if(openedAnalysis)leaveAnalysis();return}
-    if(!openedAnalysis)return;
-   }catch{
-    el('tourText').textContent='Failure analysis could not open. Choose Next to try again or skip the tour.';
-    return;
-   }finally{advancing=false;el('tourNext').disabled=el('tourBack').disabled=false}
+ workspaceTourEvent=event=>{
+  if(event==='stop'){waiting=null;return}
+  if(waiting!==event)return;
+  waiting=null;
+  showStep(nextAfter[event])
+ };
+ startSpotlightTour=(firstVisit=false)=>{
+  if(tour.open)return;
+  if(firstVisit){
+   try{if(localStorage.getItem('kb-workspace-tour'))return}catch{}
   }
-  showStep(index+1)
- }
- startSpotlightTour=()=>{
-  if(!current()?.draft||tour.open||advancing)return;
+  try{localStorage.setItem('kb-workspace-tour','seen')}catch{}
+  waiting=null;
+  if(!el('analysis').hidden&&sourceRun()?.results.some(result=>result.sha===selectedMix)){
+   showStep('fix');return
+  }
   if(!el('analysis').hidden)leaveAnalysis();
   toggleRail(false);
-  openedAnalysis=false;index=0;
-  tour.showModal();showStep(0)
+  showStep(current()?'test':'add')
  };
- toggle.onclick=startSpotlightTour;
- el('tourNext').onclick=advance;
- el('tourBack').onclick=()=>{
-  if(advancing||index===0)return;
-  if(openedAnalysis&&index===5){leaveAnalysis();openedAnalysis=false}
-  showStep(index-1)
- };
+ toggle.onclick=()=>startSpotlightTour();
+ el('tourNext').onclick=()=>step.action();
+ el('tourBack').onclick=()=>showStep(step.back);
  el('tourExit').onclick=exitTour;
  tour.oncancel=e=>{e.preventDefault();exitTour()};
  window.addEventListener('resize',schedule);
- window.addEventListener('scroll',schedule,{passive:true});
+ document.addEventListener('scroll',schedule,true);
 }
 </script>
 <script>
@@ -157,8 +182,8 @@ if(hosted){
   'After a fix, test the same recording again. Find the timing grid and export under All timings and report.'
  ]);
  walk('#liveSetup > .row','Which Live setup do I need?',[
-  'For a custom call or the Sarvam sandbox, enter your own key. For an external agent, leave the field blank.',
-  'Choose Enter live mode. Open Cases on small screens, then choose New scenario or Connect your agent.',
+  'Enter your own Sarvam key to generate audio or run a simulation. For your own HTTPS test agent, leave the field blank.',
+  'Choose Enter live mode, then continue creating the call or testing your recording.',
   'Download results before reloading. Return to Demo to clear your Sarvam key.'
  ]);
  walk('#versions > .row','How to compare versions',[
