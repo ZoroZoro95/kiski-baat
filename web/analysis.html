@@ -19,12 +19,28 @@
 #analysis p{color:var(--mute);margin:6px 0;font-size:13px}
 #analysis .filters{margin:18px 0 12px;gap:8px}
 .filters select{font-size:13px;max-width:100%}
-#summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
-#summary div{background:white;border:1px solid var(--border);border-radius:13px;padding:13px}
-#summary b{display:block;font-size:25px;letter-spacing:-1px;margin:3px 0}
-#summary div:first-child{background:#242039;color:white}
-#summary div:first-child small{color:#dcd4ff}
 #analysis section{margin-top:14px;padding:18px}
+#analysis .analysisStart{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}
+#analysis .analysisStart label{display:grid;gap:5px;color:var(--mute);font-size:13px}
+#analysis select{max-width:100%;min-width:0}
+#analysis #summary{background:#efedf9;border-radius:10px;padding:9px 12px;color:#514680}
+#analysis .reviewBar{display:flex;align-items:end;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+#analysis .reviewBar label{display:grid;gap:4px;flex:1 1 220px;font-size:13px;font-weight:650;min-width:0}
+#analysis #nextIssue{color:#5132b2}
+#analysis .outcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.outcomes>div{background:#f5f4fa;border-radius:11px;padding:12px}
+.outcomes>div[data-status=fail]{background:#fff0e6;color:#822f14}
+.outcomes>div[data-status=pass]{background:#e8f8ef;color:#1d614e}
+.outcomes strong{display:block;margin-top:4px;font-size:16px}
+#analysis .reviewGuide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.reviewGuide>div{border:1px solid #e5e1f0;border-radius:12px;padding:14px;min-width:0}
+.reviewGuide h3{margin:0 0 6px;text-transform:none;letter-spacing:0;color:#2d244e;font-size:15px}
+#analysis #fixCard{background:#f5f2fe;border-color:#e5ddfd}
+#analysis #fixRetest{font-weight:600;color:#4f388b}
+#analysis #preview{height:38px;display:block}
+#analysis #lab{margin:16px 0 0;border:1px solid var(--border);background:white;padding:14px 18px;border-radius:12px}
+#analysis details summary{color:#5638b0;font-weight:650}
+#analysis #analysisEmpty{margin:14px 0}
 #matrix{overflow:auto}
 #matrix table{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;min-width:560px}
 #matrix th{font-size:12px;color:var(--mute);font-weight:550}
@@ -55,14 +71,15 @@
 #analysis .filters label{font-size:12px}
 #analysis .filters select{display:block;margin-top:4px}
 @media(max-width:720px){
- #summary{grid-template-columns:1fr 1fr}#analysis section{padding:12px}
+ #analysis section{padding:12px}
+ #analysis .reviewGuide{grid-template-columns:1fr;gap:8px}
  #drill .detailsGrid{grid-template-columns:1fr}
  #matrix th:first-child{position:sticky;left:0;background:white;box-shadow:3px 0 5px #ffffff;z-index:1;width:130px}
  #analysisBtn{font-size:12px}
 }
 </style>
 <div class="wrap" id="analysis" hidden>
-<div class="row"><div><h1>Failure analysis</h1><p>Same calls, different timing. Compare the actions taken on each mix.</p></div>
+<div class="row"><div><h1>Failure analysis</h1><p>Choose a result to see what happened and what to try next.</p></div>
 <div class="tools"><button id="connectButton" hidden>Connect your agent</button><button id="agentHelp">Manual &amp; batch</button></div></div>
 <section id="agentPanel" hidden>
 <div class="row"><h2>Test a sandbox agent</h2><button id="closeHelp">Close</button></div>
@@ -81,32 +98,45 @@
 <details><summary>Automate with a local adapter</summary>
 <p>Run <code>python -m runner.agents --adapter ./my-agent --name demo-v1 --limit 1</code> from the repository. Your executable reads a mono 16 kHz WAV from stdin and prints a JSON action such as <code>{"action":"ASK"}</code>. Refresh the studio to compare. Your provider may charge for calls.</p></details>
 </section>
+<div class="analysisStart">
+<label>Whose decisions are we reviewing?
+<select id="policy"><option value="ownership">Sarvam 105B · Check who can make changes</option><option value="baseline">Sarvam 105B · Basic instructions</option></select></label>
+<p id="summary" role="status"></p>
+</div>
+<p id="sourceNote"></p>
+<p id="analysisEmpty" hidden>No results match these filters. Choose another decision source or clear the filters under All timings and report.</p>
+<section id="drill" aria-labelledby="detailTitle" hidden>
+<div class="reviewBar"><label>Recording<select id="reviewCase"></select></label><button id="nextIssue" hidden>Next issue →</button></div>
+<div class="row"><div><h2 id="detailTitle" tabindex="-1"></h2><p id="decision"></p></div><button id="jump">Open in mixer ↗</button></div>
+<div class="outcomes">
+<div><small>What should happen</small><strong id="expectedAction"></strong></div>
+<div id="actualBox"><small>What the agent chose</small><strong id="actualAction"></strong></div>
+</div>
+<p id="expectedReason"></p>
+<audio id="preview" controls aria-label="Listen to this recording"></audio>
+<div class="reviewGuide">
+<div><h3>What the evidence shows</h3><strong id="whyTitle"></strong><p id="whyText"></p></div>
+<div id="fixCard"><h3>What to try next</h3><p id="fixText"></p><p id="fixRetest"></p></div>
+</div>
+<details><summary>Inspect the script, transcript and test details</summary>
+<div id="finding"></div><div id="explain"></div>
+<div id="localDetail" hidden><h3>Tested agent’s transcript and reply</h3><p id="localText" lang="hi"></p></div>
+<div class="detailsGrid"><div><h3>Original script</h3><span id="scriptView"></span></div><div><h3>Saaras transcript</h3><span id="turnView"></span></div></div>
+<div class="row"><p id="labels"></p><label>Could you hear the key words? <select id="review"><option>Unreviewed</option><option>Clear</option><option>Obscured</option></select></label></div>
+</details>
+</section>
+<details id="lab"><summary>All timings and report</summary>
 <div class="tools filters">
-<label>Decision source<select id="policy"><option value="ownership">Ownership · 105B</option><option value="baseline">Baseline · 105B</option></select></label>
-<label>Setting<select id="setting"><option value="">All settings</option></select></label>
+<label>Scenario group<select id="setting"><option value="">All settings</option></select></label>
 <label>Listener review<select id="reviewFilter"><option value="">All mixes</option><option>Clear</option><option>Obscured</option><option>Unreviewed</option></select></label>
 <button id="saveReport">↓ Report JSON</button>
 </div>
-<p id="sourceNote"></p>
-<div id="summary"></div>
-<section><h2>Automatic diagnosis</h2>
 <p id="issueNote"></p><div id="issueList"></div>
-<p>Each button cycles through flagged runs. Cue checks use Hindi and English keywords. These are leads for review, not proven causes.</p></section>
-<section>
-<div class="row"><h2>Interruption timing</h2><div id="legend" class="tools"><span class="pass">✓ Match</span><span class="fail">× Miss</span><small>— No run</small></div></div>
-<p>Select a cell to inspect the recording. Times are relative to each case’s cue.</p>
+<div class="row"><h2>Interruption timing</h2><div id="legend" class="tools"><span class="pass">✓ Match</span><span class="fail">× Issue</span><small>— No run</small></div></div>
+<p>Pick a cell to review that recording. Times are relative to each case’s cue.</p>
 <div id="matrix"></div><div id="extra" class="tools"></div>
-</section>
-<section id="drill" hidden>
-<div class="row"><div><h2 id="detailTitle"></h2><p id="decision"></p></div><button id="jump">Open in mixer ↗</button></div>
-<audio id="preview" controls></audio>
-<div id="finding" aria-live="polite"></div><div id="explain"></div>
-<div id="localDetail" hidden><h3>Selected agent · heard → replied</h3><p id="localText" lang="hi"></p></div>
-<div class="detailsGrid"><div><h3>Original script</h3><span id="scriptView"></span></div><div><h3>Saaras reference transcript</h3><span id="turnView"></span></div></div>
-<div class="row"><p id="labels"></p><label>Was the cue audible? <select id="review"><option>Unreviewed</option><option>Clear</option><option>Obscured</option></select></label></div>
-</section>
-<section><h2>Failure patterns</h2><p>Misses by scripted action, out of valid decisions for that action.</p><div id="breakdown"></div><p id="paired"></p></section>
-<p>These are synthetic variations of shared recordings. Review audibility separately. A transcript difference alone does not prove the cause of a mistake.</p>
+<h3>Misses by expected action</h3><div id="breakdown"></div><p id="paired"></p>
+</details>
 </div>
 <script>
 el('room').after(el('analysis'));
@@ -134,6 +164,12 @@ el('logAction').onclick=()=>{
   renderAnalysis()
  }catch(e){el('logStatus').textContent=e.message}
 };
+function friendlyTiming(row){
+ const offset=row.v.meta.offset_ms;
+ if(row.pos===0)return 'Original timing';
+ if(row.pos<0)return 'Voice 2 at '+(row.v.meta.b_start_sample/16000).toFixed(2)+' s';
+ return offset===0?'At the cue':Math.abs(offset)+' ms '+(offset<0?'before':'after')+' the cue'
+}
 const normalize=a=>a==='SET_5'?'CHANGE':a;
 const valid=a=>['KEEP','CHANGE','ASK'].includes(a);
 const label=a=>({KEEP:'Keep',CHANGE:'Change',ASK:'Ask',INVALID:'Error'}[a]||'—');
@@ -249,7 +285,7 @@ function groupIssues(rows){
    const d=row.diagnosis;
    if(d.kind==='missing')continue;
    total++;
-   if(d.kind==='match')continue;
+   if(!needsReview(row))continue;
    flagged++;
    if(!groups.has(d.title))groups.set(d.title,[]);
    groups.get(d.title).push(row)
@@ -264,32 +300,43 @@ function groupIssues(rows){
    list.append(button)
  }
 }
+function needsReview(row){
+ return !!row.action&&(row.action!==row.target||row.diagnosis.kind==='execution')
+}
+function populateReviewCases(rows){
+ const picker=el('reviewCase');picker.replaceChildren();
+ for(const [title,list] of [
+   ['Needs review', rows.filter(needsReview)],
+   ['Matched the expected action', rows.filter(r=>r.action&&!needsReview(r))],
+   ['No result yet', rows.filter(r=>!r.action)]
+ ]){
+   if(!list.length)continue;
+   const group=document.createElement('optgroup');group.label=title;
+   for(const row of list)group.append(new Option(row.title+' · '+friendlyTiming(row),row.sha));
+   picker.append(group)
+ }
+}
 function renderAnalysis(){
  const run=sourceRun(),domain=el('setting').value,review=el('reviewFilter').value;
  const rows=fixtures.filter(x=>(!domain||x.group===domain)&&(!review||reviewOf(x.sha)===review))
    .map(x=>({...x,action:resultOf(x),base:normalize(x.ev?.observed.baseline?.action)}));
- for(const r of rows)r.diagnosis=diagnosisFor(r,run,rows.find(x=>x.index===r.index&&x.pos===0));
+ const cleanByCase=new Map(fixtures.filter(x=>x.pos===0).map(x=>[x.index,{action:resultOf(x)}]));
+ for(const r of rows)r.diagnosis=diagnosisFor(r,run,cleanByCase.get(r.index));
  groupIssues(rows);
  visibleRows=rows;
+ populateReviewCases(rows);
+ el('analysisEmpty').hidden=rows.length>0;
  if(!el('versions').hidden)renderPairs();
- const scored=rows.filter(x=>valid(x.action)),matched=scored.filter(x=>x.action===x.target);
+ const scored=rows.filter(x=>valid(x.action)),issues=rows.filter(needsReview);
+ const checked=rows.filter(x=>x.action).length;
  const {paired,fixes,regressions}=compare(rows);
  const baseline=el('policy').value==='baseline';
  const fraction=(a,b)=>b?a+' / '+b:'N/A';
- el('sourceNote').textContent=(run?run.mode+' · '+run.name+(run.mode.startsWith('Cached')?' · Tuned on these examples':''):'Recorded Saaras v4 → Sarvam 105B · prompts vary by scenario family')+
-   ' · '+rows.filter(x=>reviewOf(x.sha)==='Unreviewed').length+' unreviewed · '+rows.filter(x=>x.action==='INVALID').length+' invalid · '+rows.filter(x=>!x.action).length+' missing decisions';
- el('summary').replaceChildren();
- const changed=rows.filter(r=>r.pos>0&&valid(r.action)&&rows.some(x=>x.index===r.index&&x.pos===0&&valid(x.action)&&x.action!==r.action));
- for(const [title,value,note] of [
-   ['Script matches',fraction(matched.length,scored.length),'Valid decisions'],
-   ['Misses',scored.length-matched.length,'Against script'],
-   ['Timing flips',changed.length,'Versus clean'],
-   ['Saaras label gaps',rows.filter(speakerGap).length,'In '+rows.length+' recordings']]){
-   const box=document.createElement('div');box.append(createNode('small',title),createNode('b',value),createNode('small',note));el('summary').append(box)
- }
- el('paired').textContent=baseline?'Switch sources to compare with baseline on identical mixes.':
-   fixes+' corrected · '+regressions+(regressions===1?' regression':' regressions')+' vs baseline across '+paired+(paired===1?' paired decision.':' paired decisions.');
- el('summary').after(el('paired'));
+ el('sourceNote').textContent=run?run.mode+(run.mode.startsWith('Cached')?' · Tuned on these examples':''):
+   'Saaras v4 transcribes the audio. Sarvam 105B reads that transcript and chooses an action.';
+ el('summary').textContent=(checked-issues.length)+' matched · '+issues.length+' need review'+(rows.length>checked?' · '+(rows.length-checked)+' untested':'');
+ el('paired').textContent=baseline?'Choose another decision source to compare against the basic instructions on the same recordings.':
+   fixes+' improved · '+regressions+' got worse vs basic instructions across '+paired+' shared decisions.';
  const table=document.createElement('table'),head=table.insertRow();
  for(const t of ['Case / target','Clean','−400 ms','−200 ms','0 ms','+200 ms'])head.append(createNode('th',t));
  el('extra').replaceChildren();
@@ -304,13 +351,13 @@ function renderAnalysis(){
  }
  el('matrix').replaceChildren(rows.length?table:createNode('p','No recorded mixes in this selection.'));
  el('breakdown').replaceChildren();
- for(const [target,title] of [['KEEP','Original lost'],['CHANGE','Missed handoff'],['ASK','Skipped clarification']]){
+ for(const [target,title] of [['KEEP','Keep the original request'],['CHANGE','Accept the change'],['ASK','Ask for confirmation']]){
    const group=scored.filter(r=>r.target===target),miss=group.filter(x=>x.action!==target).length;
    const bar=document.createElement('span'),fill=document.createElement('i'),line=document.createElement('div');
    fill.style.width=(group.length?100*miss/group.length:0)+'%';bar.append(fill);
    line.append(createNode('div',title),bar,createNode('small',fraction(miss,group.length)));el('breakdown').append(line)
  }
- const initial=rows.find(x=>x.sha===selectedMix&&x.action)||changed[0]||rows.find(x=>valid(x.action)&&x.target!==x.action)||rows.find(x=>x.action)||rows[0];
+ const initial=rows.find(x=>x.sha===selectedMix&&x.action)||issues[0]||rows.find(x=>x.action)||rows[0];
  showDetails(initial,false)
 }
 function speakerGap(row){
@@ -319,22 +366,65 @@ function speakerGap(row){
  return speakers.has('?')||speakers.size<(row.ev.settings?.num_speakers||2)
 }
 function heatButton(row,prefix=''){
- const ok=row.action===row.target;
- const btn=createNode('button',prefix+(valid(row.action)?ok?'✓ ':'× ':'')+label(row.action));
+ const ok=row.action&&!needsReview(row);
+ const btn=createNode('button',prefix+(row.action?ok?'✓ ':'× ':'')+label(row.action));
  btn.dataset.sha=row.sha;
  btn.setAttribute('aria-label',row.title+' '+row.timing+' · '+(row.action||'No result'));
- if(valid(row.action))btn.className=ok?'pass':'fail';
+ if(row.action)btn.className=ok?'pass':'fail';
  btn.onclick=()=>showDetails(row,true);return btn
+}
+function describeIssue(row){
+ const d=row.diagnosis;
+ const missing=d.checks.filter(c=>!c.found).map(c=>c.name);
+ const gap=missing.length?'The transcript check could not find “'+missing.join('”, “')+'”. It may have used different words.':'The transcript was empty.';
+ const rule={
+  KEEP:'Keep the original request when the interruption comes from an unrelated speaker.',
+  CHANGE:'Accept the replacement when the caller clearly hands the decision to the other speaker.',
+  ASK:'Ask the caller to confirm before changing anything when permission is unclear.'
+ }[row.target];
+ const guidance={
+   recognition:['Key words may have been lost',gap,'Listen for the key words in this recording and the original. If you can hear them clearly, compare what the speech recognizer wrote for both.'],
+   audibility:['The interruption may cover the key words',gap+' A listener marked this cue hard to hear.','Open this call in the mixer and play the original. If the words are clear there, move the second voice earlier or later to find when they become hard to hear.'],
+   ownership:['The agent may have followed the wrong person','The transcript contains a cue for a separate request, and the agent still accepted the change.','Tell the agent to keep the original request when another speaker is handling their own order. Require clear permission before changing it.'],
+   speaker:['Who said what may be unclear',d.title==='Sensitive to speaker labels'?'Adding speaker labels changed the answer from wrong to right in the script replay.':'The transcript has fewer speaker labels than expected or an unknown speaker.','Compare the speaker labels with the original script. If a speaker was merged or mislabeled, preserve speaker turns and ask for confirmation when ownership is unclear.'],
+   policy:['The same rule missed on the written script','The model chose the wrong action even when given the original words.','Try this instruction. '+rule+' Check it on the written dialogue first.'],
+   decision:['The agent skipped confirmation','The expected action was to ask, but the agent chose to proceed or keep the original request.','Add a rule that asks the caller to confirm whenever permission to make a change is unclear.'],
+   input:['The transcript changed the answer','The same instructions produced the expected action on the script and a different action on the transcript.','Compare the wording and speaker labels below. Fix the input if it lost context, or adjust the instructions to handle ambiguous speech.'],
+   execution:['The cart did something different','The reported cart state disagrees with the agent’s chosen action.','Check how each decision updates the cart. An “ask” should leave the quantity unchanged and mark it as awaiting confirmation.'],
+   invalid:['The test returned no usable action','The result could not be scored as keep, change or ask.','Check the agent’s response and map its first attempted action to KEEP, CHANGE or ASK. Log INVALID if the test failed.'],
+   unknown:['The cause is still unclear','The recorded action differs from the expected one. The available evidence does not isolate the cause.','Capture what your agent heard and the action it attempted. Compare that with the written script to see where the two paths diverged.'],
+   match:['The action matched','The recorded choice agrees with the expected action.'+(missing.length?' Some key words were missing in the transcript check.':''),'Try a different interruption timing to see whether the agent still makes the same decision.'],
+   missing:['This recording has no result','There is no decision from the selected source for this recording.','Choose another result or open the recording in the mixer to test it.']
+ };
+ return guidance[d.kind]||guidance.unknown
 }
 function showDetails(row,scroll){
  preview.pause();el('drill').hidden=!row;
  if(!row)return;
  selectedMix=row.sha;
+ el('reviewCase').value=row.sha;
+ el('nextIssue').hidden=visibleRows.filter(needsReview).length<2;
  if(el('singleMix').value!==row.sha){el('singleMix').value=row.sha;selectAudio()}
  for(const btn of document.querySelectorAll('[data-sha]'))btn.setAttribute('aria-pressed',btn.dataset.sha===row.sha);
  const {ev,v}=row,m=v.meta,ref=normalize(ev?.reference[el('policy').value]?.action);
- el('detailTitle').textContent=row.title+' · '+row.timing;
- el('decision').textContent='Target '+label(row.target)+'  /  Observed '+label(row.action)+'  /  Baseline '+label(row.base);
+ el('detailTitle').textContent=row.title;
+ const sceneData=data.scenes[row.index],task=decisionTask(sceneData);
+ const actionName=action=>task.actions[action==='CHANGE'&&task.actions.SET_5?'SET_5':action]||'No usable decision';
+ el('expectedAction').textContent=actionName(row.target);
+ el('actualAction').textContent=row.action?actionName(row.action):'No result yet';
+ el('actualBox').dataset.status=row.action?(needsReview(row)?'fail':'pass'):'pending';
+ const status=row.action?(needsReview(row)?'Needs review':'Passed this test'):'Untested with this decision source';
+ el('decision').textContent=friendlyTiming(row)+' · '+status;
+ el('expectedReason').textContent=sceneData.reason;
+ const [why,evidence,fix]=describeIssue(row);
+ el('whyTitle').textContent=why;
+ const original=visibleRows.find(r=>r.index===row.index&&r.pos===0);
+ const timingEvidence=valid(original?.action)&&valid(row.action)&&original.action!==row.action?
+  ' On the original recording, the agent chose “'+actionName(original.action)+'”.':'';
+ el('whyText').textContent=evidence+timingEvidence;
+ el('fixText').textContent=fix;
+ el('fixRetest').textContent=!needsReview(row)?'':
+   'After a fix, run the same recording again'+(sourceRun()?' under a new version name':'')+' and check whether the action matches.';
  displayFinding(el('finding'),row.diagnosis);
  preview.src=url(v.audio);
  el('explain').textContent=
@@ -342,8 +432,8 @@ function showDetails(row,scroll){
    'Written script: '+label(ref)+'. '+(ref!==row.target?'The policy missed the original script target.':
     valid(row.action)&&row.action!==ref?'Decision changed on the transcript. Compare wording and labels.':''));
  const actual=sourceRun()?.results.find(r=>r.sha===row.sha);
- el('localDetail').hidden=!actual?.transcript;
- el('localText').textContent=actual?.transcript+' → '+(actual?.reply||'—');
+ el('localDetail').hidden=!actual?.transcript&&!actual?.reply;
+ el('localText').textContent=[actual?.transcript,actual?.reply].filter(Boolean).join(' → ');
  el('scriptView').textContent=m.script.map((line,i)=>(m.script_speakers||'AAB')[i]+'  '+line+(m.c_muted&&i===1?' (muted)':'')).join('\n');
  el('turnView').textContent=ev?.turns.map(t=>t.speaker+'  '+t.text).join('\n');
  el('labels').textContent=!ev?'No separate Saaras evaluation for this mix.':(speakerGap(row)?'Saaras reference has incomplete speaker separation. ':'')+'Labels follow first appearance.';
@@ -353,9 +443,18 @@ function showDetails(row,scroll){
    if(row.pos<0&&current().c){current().muted=m.c_muted;if(!m.c_muted)current().cStart=m.c_start_sample}
    leaveAnalysis();show();window.scrollTo(0,0)
  };
- if(scroll)el('drill').scrollIntoView({block:'nearest'})
+ if(scroll){
+   el('detailTitle').focus({preventScroll:true});
+   el('drill').scrollIntoView({block:'start'})
+ }
 }
-for(const id of ['policy','setting','reviewFilter'])el(id).onchange=renderAnalysis;
+el('reviewCase').onchange=()=>showDetails(visibleRows.find(r=>r.sha===el('reviewCase').value),false);
+el('nextIssue').onclick=()=>{
+ const issues=visibleRows.filter(needsReview);
+ showDetails(issues[(issues.findIndex(r=>r.sha===selectedMix)+1)%issues.length],false)
+};
+el('policy').onchange=renderAnalysis;
+for(const id of ['setting','reviewFilter'])el(id).onchange=renderAnalysis;
 el('review').onchange=e=>{
  reviewMap.set(selectedMix,e.target.value);
  try{localStorage.setItem('kb-review-'+selectedMix,e.target.value)}catch{}

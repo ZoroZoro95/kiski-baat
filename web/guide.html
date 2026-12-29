@@ -58,7 +58,7 @@ if(hosted){
     target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'center'})
    }],
   ['Compare','Find the calls that went wrong',
-   'Open Failure analysis and select a miss in the timing grid. Use Before & after in the case library to compare two agents on identical audio.',
+   'Open Failure analysis to see an example that needs review. Use Before & after in the case library to compare two agents on identical audio.',
    'Failure analysis',()=>el('analysisBtn').click()]
  ];
  let index=0;
@@ -104,9 +104,9 @@ if(hosted){
   box.append(head,list);document.querySelector(anchor).after(box)
  }
  walk('#analysis > .row','How to investigate a failure',[
-  'Choose a decision source. Start with the baseline and look for a missed action in the timing grid.',
-  'Select a cell and listen for the words that establish who can change the order. Compare the transcript with the script.',
-  'Switch sources to check whether the same mix still fails. Use Report JSON to save the results.'
+  'Start with the selected recording. Compare what the agent chose with what should have happened.',
+  'Listen for the key words. Read the evidence and suggested fix, then open the transcript if you need more detail.',
+  'After a fix, test the same recording again. Find the timing grid and export under All timings and report.'
  ]);
  walk('#liveSetup > .row','Which Live setup do I need?',[
   'For a custom call or the Sarvam sandbox, enter your own key. For an external agent, leave the field blank.',
