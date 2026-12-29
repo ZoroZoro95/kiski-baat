@@ -13,8 +13,7 @@ body:has(#tour[open]){overflow:hidden}
 #tourTitle{font-size:19px;line-height:1.25;outline:none;margin:5px 0}
 #tourCard p{margin:6px 0 13px;font-size:14px;line-height:1.45;color:#575469}
 #tourBack,#tourNext{padding:7px 11px}
-#tourPreviewControl{padding:10px 12px;margin:10px 0 14px;border:2px solid #bfa4ff;border-radius:9px;background:#f6f2ff;color:#4e3098;font-weight:650}
-#tourWithoutFile{margin:0 0 10px;color:#5435bd}
+#tourLiveCall{margin:0 0 10px;color:#5435bd}
 #tourNext{background:#6040cf;border-color:#6040cf;color:white;margin-left:auto}
 details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid #e1dafb;border-radius:10px;color:#432996}
 .walk ol{margin:10px 0 0;padding-left:20px;color:#38354c;font-size:14px;line-height:1.5}
@@ -28,9 +27,8 @@ details.walk{background:#f6f4ff;padding:10px 14px;margin:12px 0;border:1px solid
  <div id="tourCard">
   <div class="row"><span id="tourProgress" class="tourProgress"></span><button id="tourExit">Skip tour</button></div>
   <h2 id="tourTitle" tabindex="-1"></h2>
-  <div id="tourPreviewControl" hidden></div>
   <p id="tourText"></p>
-  <button id="tourWithoutFile" hidden>Continue without a recording</button>
+  <button id="tourLiveCall" hidden></button>
   <div class="row"><button id="tourBack">Back</button><button id="tourNext">Next →</button></div>
  </div>
 </dialog>
@@ -46,56 +44,52 @@ if(hosted){
  el('analysisBtn').before(toggle);
 
  const steps={
-  add:{number:1,target:'#emptyImport',title:'Start with your recording',next:'Open recording form →',
+  add:{label:'1 · Recording',target:'#emptyImport',title:'Start with your recording',next:'Open recording form →',
    text:'Click Add a recording. You can use a short test call you already have.',
    action:()=>{closeSpotlight();el('emptyImport').click();showStep('details')}},
-  details:{number:2,target:'#sourceAudio',title:'Tell us what should happen',next:'Fill in recording details →',
+  details:{label:'2 · Expected action',target:'#sourceAudio',title:'Tell us what should happen',next:'Fill in recording details →',
    text:'Choose an audio file up to 20 seconds. Name the call, pick the expected action, and explain why. Then click Add recording.',
    action:()=>pauseFor('recording-added')},
-  test:{number:3,target:'#agentMix',title:'Test this recording',next:'Choose how to test →',
-   text:'Play your recording if you want to check it first. When you’re ready, open the test wizard.',
-   action:()=>pauseFor('connect-opened',()=>el('agentMix').click())},
-  method:{number:4,target:'[data-route="manual"]',title:'Choose how to test',next:'Choose a method →',
+  capture:{label:'3 · Live Call',target:'#micRecord',title:'Record a short call',next:'Set up the recording →',
+   text:'Use the microphone button to record up to 20 seconds. Name the test and set the expected action, then save the recording.',
+   action:()=>pauseFor('recording-added')},
+  liveUpload:{label:'3 · Live Call',target:'#sourceAudio',title:'Add audio to the call test',next:'Fill in recording details →',
+   text:'Choose a short audio file, name the call, and set the expected action. The tour resumes after you save it.',
+   action:()=>pauseFor('recording-added')},
+  test:{label:'3 · Live Call',target:()=>current()?'#liveCallTest':'#captureCall',title:'Test a live call',
+   next:()=>current()?'Choose how to test →':'Set up your microphone →',
+   text:()=>current()?'Your recording is ready. Send it to a live agent endpoint or test by hand.':
+    'Record a short call here or add a file. After you save it, you’ll be able to send it to your test agent.',
+   action:()=>{
+    if(current())pauseFor('connect-opened',()=>el('liveCallTest').click());
+    else{closeSpotlight();el('captureCall').click();showStep('capture')}
+   }},
+  method:{label:'Run the first test',target:'[data-route="manual"]',title:'Choose how to test',next:'Choose a method →',
    text:'Test by hand to download the WAV, try it in your agent’s sandbox, and log what it did. Choose Next to use an HTTPS test URL instead.',
    action:()=>pauseFor('test-saved'),
    activate:()=>pauseFor('test-saved',()=>document.querySelector('[data-route="manual"]').click())},
-  results:{number:5,target:'#viewScore',title:'Open the test result',next:'View the result →',
+  results:{label:'Review the result',target:'#viewScore',title:'Open the test result',next:'View the result →',
    text:'See the expected action and what your agent did. Open the test result to review the evidence and see where to investigate.',
    action:()=>pauseFor('results-opened',()=>el('viewScore').click())},
-  fix:{number:6,target:'#fixTitle',title:'Make a change in your agent',next:'Next →',
+  fix:{label:'Fix the agent',target:'#fixTitle',title:'Make a change in your agent',next:'Next →',
    text:()=>el('decision').textContent.includes('Passed this test')?
     'This test passed. If you’re checking a revised version, you can still compare it on this same recording.':
     (el('fixRule').hidden?el('fixText'):el('fixRule')).textContent+
     ' Make the change where you manage your agent, then come back and retest.',
    action:()=>showStep('retest')},
-  retest:{number:7,target:'#retestCase',title:'Use the same audio',next:'Open the retest →',back:'fix',
+  retest:{label:'Retest the fix',target:'#retestCase',title:'Use the same audio',next:'Open the retest →',back:'fix',
    text:'Retest the same recording keeps the audio fixed. That lets you see what changed after your fix.',
    action:()=>pauseFor('retest-opened',()=>el('retestCase').click())},
-  version:{number:8,target:'#connectNext',title:'Test your revised version',next:'Enter the new version →',
+  version:{label:'Retest the fix',target:'#connectNext',title:'Test your revised version',next:'Enter the new version →',
    text:'Continue with this recording. Give your revised agent a new version name, then run or log the test as you did before.',
    action:()=>pauseFor('comparison-saved',()=>el('connectNext').click())},
-  compare:{number:9,target:'#repairComparison',title:'Compare before and after',next:'Finish',
+  compare:{label:'Compare the results',target:'#repairComparison',title:'Compare before and after',next:'Finish',
    text:'Both choices came from the same WAV. Check whether the revised agent now matches the expected action.',
    action:()=>exitTour()}
  };
- const nextAfter={ 'recording-added':'test', 'connect-opened':'method', 'test-saved':'results',
+ const nextAfter={ 'connect-opened':'method', 'test-saved':'results',
   'results-opened':'fix', 'retest-opened':'version', 'comparison-saved':'compare' };
- const previewSteps=[
-  {key:'test',control:'Test this recording',text:'After adding a recording, this button opens the test wizard.'},
-  {key:'method',control:'Test my agent by hand · Send audio to my agent',
-   text:'Download the WAV and log the action yourself, or send it to your agent’s HTTPS test URL.'},
-  {key:'results',control:'See what to fix',
-   text:'After a failed test, open the result to compare the expected action with what the agent did.'},
-  {key:'fix',control:'What the evidence shows',
-   text:'Use the evidence to decide what to change in your agent. For example, if it accepts changes from the wrong person, require the caller’s confirmation before acting.'},
-  {key:'retest',control:'Retest the same recording',
-   text:'Open the retest after making the change in your own agent. The studio keeps the original WAV selected.'},
-  {key:'version',control:'Agent and version',
-   text:'Give the revised agent a new version name. Then run or log its response to the same recording.'},
-  {key:'compare',control:'Same recording, before and after',
-   text:'Compare the two actions with the expected action to see whether your change fixed the failure.'}
- ];
- let step,waiting=null,frame=0,previewIndex=-1;
+ let step,waiting=null,frame=0;
  const watchTarget=new ResizeObserver(()=>schedule());
  function rect(node,x,y,width,height){
   Object.assign(node.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'})
@@ -103,15 +97,9 @@ if(hosted){
  function position(){
   if(!tour.open)return;
   const w=tour.clientWidth,h=tour.clientHeight;
-  if(previewIndex>=0){
-   rect(shades[0],0,0,w,h);
-   for(const shade of shades.slice(1))rect(shade,0,0,0,0);
-   card.style.maxHeight=Math.max(80,h-24)+'px';
-   card.style.left=Math.max(0,(w-card.offsetWidth)/2)+'px';
-   card.style.top=Math.max(0,(h-card.offsetHeight)/2)+'px';
-   return;
-  }
-  const r=document.querySelector(step.target).getBoundingClientRect();
+  const target=document.querySelector(typeof step.target==='function'?step.target():step.target);
+  if(!target)return;
+  const r=target.getBoundingClientRect();
   const clip=(n,max)=>Math.min(max,Math.max(0,n));
   const l=clip(r.left-5,w),t=clip(r.top-5,h),rr=clip(r.right+5,w),b=clip(r.bottom+5,h);
   rect(shades[0],0,0,w,t);
@@ -132,23 +120,22 @@ if(hosted){
   frame=requestAnimationFrame(position)
  }
  function showStep(key){
-  const next=steps[key],target=document.querySelector(next.target);
+  const next=steps[key],target=document.querySelector(typeof next.target==='function'?next.target():next.target);
   if(!target?.getClientRects().length){exitTour();return}
-  previewIndex=-1;step=next;
-  spot.hidden=false;
-  el('tourPreviewControl').hidden=true;
-  el('tourWithoutFile').hidden=key!=='details';
+  step=next;
+  el('tourLiveCall').hidden=key!=='details'&&(key!=='test'||!!current());
+  el('tourLiveCall').textContent=key==='details'?'Go to Live Call':'Use an audio file';
   if(!tour.open)tour.showModal();
-  el('tourProgress').textContent='Step '+step.number+' of '+Object.keys(steps).length;
+  el('tourProgress').textContent=step.label;
   el('tourTitle').textContent=step.title;
   el('tourText').textContent=typeof step.text==='function'?step.text():step.text;
   el('tourBack').hidden=!step.back;
-  el('tourNext').textContent=step.next;
-  const clickable=!['details','fix','compare'].includes(key);
+  el('tourNext').textContent=typeof step.next==='function'?step.next():step.next;
+  const clickable=!['details','capture','liveUpload','fix','compare'].includes(key);
   spot.dataset.clickable=String(clickable);
   spot.tabIndex=clickable?0:-1;
   spot.setAttribute('aria-hidden',String(!clickable));
-  spot.setAttribute('aria-label',target.getAttribute('aria-label')||target.textContent.trim()||step.next);
+  spot.setAttribute('aria-label',target.getAttribute('aria-label')||target.textContent.trim()||el('tourNext').textContent);
   spot.onclick=clickable?(step.activate||step.action):null;
   card.scrollTop=0;
   watchTarget.disconnect();watchTarget.observe(target);
@@ -156,29 +143,12 @@ if(hosted){
   el('tourTitle').focus({preventScroll:true});
   position();schedule()
  }
- function showPreview(index){
-  const page=previewSteps[index];
-  previewIndex=index;
-  step=steps[page.key];
-  watchTarget.disconnect();
-  if(!tour.open)tour.showModal();
-  spot.hidden=true;
-  el('tourWithoutFile').hidden=true;
-  el('tourPreviewControl').hidden=false;
-  el('tourPreviewControl').textContent=page.control;
-  el('tourProgress').textContent='Preview · Step '+step.number+' of '+Object.keys(steps).length;
-  el('tourTitle').textContent=step.title;
-  el('tourText').textContent=page.text;
-  el('tourBack').hidden=false;
-  el('tourNext').textContent=index===previewSteps.length-1?'Finish':'Next →';
-  card.scrollTop=0;
-  el('tourTitle').focus({preventScroll:true});
-  position()
- }
- function previewTour(){
+ function enterLiveCall(){
   waiting=null;
+  closeSpotlight();
   if(el('importAudio').open)el('importAudio').close();
-  showPreview(0)
+  openLiveCall();
+  showStep('test')
  }
  function closeSpotlight(){
   watchTarget.disconnect();
@@ -186,21 +156,22 @@ if(hosted){
  }
  function pauseFor(event,action){
   waiting=event;
-  el('previewFromImport').hidden=event!=='recording-added';
+  el('liveCallFromImport').hidden=event!=='recording-added'||onLiveCall();
   closeSpotlight();
   if(action)action();
  }
  function exitTour(){
-  waiting=null;el('previewFromImport').hidden=true;
+  waiting=null;el('liveCallFromImport').hidden=true;
   closeSpotlight();
   if(location.hash==='#tour')history.replaceState(null,'',location.pathname+location.search+'#studio')
  }
  workspaceTourEvent=event=>{
-  if(event==='stop'){waiting=null;el('previewFromImport').hidden=true;return}
-  if(event==='preview'&&waiting==='recording-added'){previewTour();return}
+  if(event==='stop'){waiting=null;el('liveCallFromImport').hidden=true;return}
+  if(event==='live-call'&&waiting==='recording-added'){enterLiveCall();return}
   if(waiting!==event)return;
-  waiting=null;el('previewFromImport').hidden=true;
-  showStep(nextAfter[event])
+  waiting=null;el('liveCallFromImport').hidden=true;
+  if(event==='recording-added')enterLiveCall();
+  else showStep(nextAfter[event])
  };
  startSpotlightTour=(firstVisit=false)=>{
   if(tour.open)return;
@@ -214,20 +185,16 @@ if(hosted){
   }
   if(!el('analysis').hidden)leaveAnalysis();
   toggleRail(false);
-  showStep(current()?'test':'add')
+  if(current()||onLiveCall())enterLiveCall();
+  else showStep('add')
  };
  toggle.onclick=()=>startSpotlightTour();
- el('tourNext').onclick=()=>{
-  if(previewIndex<0){step.action();return}
-  if(previewIndex===previewSteps.length-1)exitTour();
-  else showPreview(previewIndex+1)
+ el('tourNext').onclick=()=>step.action();
+ el('tourBack').onclick=()=>showStep(step.back);
+ el('tourLiveCall').onclick=()=>{
+  if(step===steps.details){enterLiveCall();return}
+  closeSpotlight();el('liveAddRecording').click();showStep('liveUpload')
  };
- el('tourBack').onclick=()=>{
-  if(previewIndex>0){showPreview(previewIndex-1);return}
-  if(previewIndex===0){steps.add.action();return}
-  showStep(step.back)
- };
- el('tourWithoutFile').onclick=previewTour;
  el('tourExit').onclick=exitTour;
  tour.oncancel=e=>{e.preventDefault();exitTour()};
  window.addEventListener('resize',schedule);

@@ -18,7 +18,7 @@ Open Kiski Baat in an empty workspace. Add your own recording or create a new ca
 
 - **Add a recording** prepares a WAV in your browser from up to 20 seconds of audio. Name the case and set its expected action. You can play or download the WAV and log your agent’s action without a Sarvam key.
 - **Create a call** opens the script and voice wizard. Use your own Sarvam key for Bulbul v4 Pro rendering and optional Sarvam 105B drafting. Generated calls have separate tracks for testing overlap.
-- **Test this recording** supports manual testing and HTTPS sandboxes. HTTPS testing sends one WAV directly from the browser to your authorized test endpoint. Enter Live mode with the key field blank if you only plan to test your connected agent.
+- **Live Call** lets you record a short microphone clip or use an existing WAV. Test the call by hand or through an HTTPS sandbox. HTTPS testing sends one WAV directly from the browser to your authorized test endpoint. Enter Live mode with the key field blank if you only plan to test your connected agent.
 - **See what to fix** opens the result and suggests where to investigate. Change your agent where it is managed, then use **Retest the same recording** with a new version name. The result shows both actions on that WAV.
 
 Calls and test results stay in the current tab. Save copies before reloading. Sarvam drafting, rendering and simulation ask for confirmation before using your credits.

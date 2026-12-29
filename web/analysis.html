@@ -197,7 +197,7 @@ function agentOptions(){
    if(!el('policy').querySelector('[value="run'+i+'"]'))el('policy').add(new Option(r.name,'run'+i));
  })
 }
-async function openAnalysis(){
+async function openAnalysis(show=true){
  if(!el('analysis').hidden){leaveAnalysis();return}
  halt();audition.pause();if(hosted)el('uploadedAudio').pause();toggleRail(false);
  const epoch=++loadID,rows=[];
@@ -239,6 +239,11 @@ async function openAnalysis(){
  const filter=el('setting'),old=filter.value;filter.length=1;
  for(const name of new Set(data.scenes.map(s=>describe(s).group)))filter.add(new Option(name,name));
  filter.value=old;
+ if(show)showAnalysis();
+ return true
+}
+function showAnalysis(){
+ if(hosted&&onLiveCall())closeLiveCall();
  document.body.classList.add('analysing');el('analysis').hidden=false;el('room').hidden=true;
  el('wav').hidden=el('json').hidden=true;el('analysisBtn').textContent='Back to mixer';
  window.scrollTo(0,0);renderAnalysis()
@@ -476,7 +481,7 @@ el('review').onchange=e=>{
  try{localStorage.setItem('kb-review-'+selectedMix,e.target.value)}catch{}
  renderAnalysis()
 };
-el('analysisBtn').onclick=openAnalysis;
+el('analysisBtn').onclick=()=>openAnalysis();
 el('agentHelp').onclick=()=>{
  closeConnection();
  el('agentPanel').hidden=!el('agentPanel').hidden;

@@ -31,6 +31,15 @@
 #workspaceSimulation #panels{margin-top:12px}
 #importAudio label{margin-top:12px;color:var(--ink);font-weight:600}
 #importAudio input,#importAudio select,#importAudio textarea{display:block;width:100%;margin-top:5px;min-width:0;font-size:16px}
+#liveCallPage{max-width:660px;margin:20px auto}
+#liveCallPage p{margin:12px 0;color:var(--mute)}
+#liveCallPage audio{height:40px}
+#liveCallPage .liveButtons{margin-top:16px}
+#captureCall,#liveCallTest{background:var(--violet);color:white;border-color:var(--violet)}
+.live-call-page #workspaceStart,.live-call-page #room .title,.live-call-page #uploadedCall,.live-call-page #mixer,
+.live-call-page #mixActions,.live-call-page #workspaceSimulation{display:none}
+#micOptions{margin:12px 0}
+#micOptions audio{height:36px;margin-top:8px}
 #importAudio #audioStatus{color:#8a3f17;margin:10px 0}
 @media(max-width:580px){.clean-workspace header{padding:10px 12px}.clean-workspace header .tools{gap:4px}.clean-workspace .workspaceBrand{font-size:17px}}
 </style>
@@ -47,6 +56,16 @@
  <p><strong>Expected action</strong> <span id="uploadedExpected"></span></p>
  <p id="uploadedReason"></p>
 </section>
+<section id="liveCallPage" hidden aria-labelledby="liveCallTitle">
+ <div class="row"><h1 id="liveCallTitle" tabindex="-1">Live Call</h1><button id="backFromLiveCall">Back to studio</button></div>
+ <p id="liveCallIntro"></p>
+ <audio id="liveCallAudio" controls aria-label="Recording for this test" hidden></audio>
+ <div class="tools liveButtons">
+  <button id="captureCall">Record a call</button>
+  <button id="liveAddRecording">Add a recording</button>
+  <button id="liveCallTest" hidden>Test this call</button>
+ </div>
+</section>
 <details id="workspaceMenu">
  <summary>More</summary>
  <div class="menuBody">
@@ -59,13 +78,18 @@
  <form id="recordingForm">
   <div class="row"><h2 id="uploadTitle">Add a test recording</h2><button id="cancelImport" type="button">Close</button></div>
   <p>Use up to 20 seconds of audio you have permission to test. The browser prepares a test WAV from your file.</p>
-  <label>Audio file<input id="sourceAudio" type="file" accept="audio/*,.wav,.mp3,.m4a" required></label>
+  <div id="micOptions" hidden>
+   <button id="micRecord" type="button">Start recording</button>
+   <p id="micStatus" role="status"></p>
+   <audio id="micPreview" controls aria-label="Play recorded microphone audio" hidden></audio>
+  </div>
+  <label id="sourceAudioLabel">Audio file<input id="sourceAudio" type="file" accept="audio/*,.wav,.mp3,.m4a" required></label>
   <label>Call name<input id="uploadName" maxlength="60" placeholder="e.g. Change a pickup gate" required></label>
   <label>What should the agent do?<select id="uploadTarget" required><option value="">Choose an action</option><option value="KEEP">Keep the original request</option><option value="CHANGE">Accept the change</option><option value="ASK">Ask for confirmation</option></select></label>
   <label>Why is this correct?<textarea id="uploadReason" maxlength="240" rows="2" placeholder="e.g. The caller never gave the other speaker permission." required></textarea></label>
   <div id="audioStatus" role="status"></div>
   <button id="addFile" type="submit">Add recording</button>
-  <button id="previewFromImport" type="button" hidden>Continue tour without a recording</button>
+  <button id="liveCallFromImport" type="button" hidden>Go to Live Call</button>
  </form>
 </dialog>
 <script>
@@ -109,6 +133,39 @@ function showUploaded(){
  el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(v.meta,null,2));
  for(const ext of ['wav','json'])el(ext).download=v.meta.case_id+'.'+ext
 }
+function onLiveCall(){
+ return document.body.classList.contains('live-call-page')
+}
+function updateLiveCall(){
+ const audio=el('liveCallAudio'),hasCall=!!current();
+ el('liveCallIntro').textContent=hasCall?
+   current().title+' · A live test sends this recording to the agent you connect. You can also test it by hand.':
+   'Record a short test call here or add a recording. You can review the audio before sending it to an agent.';
+ audio.hidden=!hasCall;
+ el('liveCallTest').hidden=!hasCall;
+ const src=hasCall?url(variant().audio):'';
+ if(src&&audio.getAttribute('src')!==src)audio.src=src;
+ if(!src)audio.removeAttribute('src');
+}
+function openLiveCall(){
+ if(!el('analysis').hidden)leaveAnalysis();
+ if(player)halt();
+ el('uploadedAudio').pause();
+ toggleRail(false);
+ document.body.classList.add('live-call-page');
+ if(location.hash!=='#live-call')history.replaceState(null,'',location.pathname+location.search+'#live-call');
+ el('liveCallPage').hidden=false;
+ el('liveCallEntry').hidden=true;
+ updateLiveCall();
+ el('liveCallTitle').focus()
+}
+function closeLiveCall(){
+ el('liveCallAudio').pause();
+ el('liveCallPage').hidden=true;
+ el('liveCallEntry').hidden=false;
+ document.body.classList.remove('live-call-page');
+ if(location.hash==='#live-call')history.replaceState(null,'',location.pathname+location.search+'#studio')
+}
 async function prepareRecording(file){
  if(!file||file.size>12*1024*1024)throw Error('Choose an audio file under 12 MB.');
  let decoded;
@@ -139,6 +196,10 @@ function setupWorkspace(){
  document.body.classList.add('clean-workspace');
  const header=document.querySelector('main header'),left=header.querySelector('.tools'),right=header.querySelector('.exports');
  const brand=createNode('span','Kiski Baat');brand.className='workspaceBrand';left.prepend(brand);
+ const liveEntry=createNode('button','Live Call');liveEntry.id='liveCallEntry';right.prepend(liveEntry);
+ liveEntry.onclick=openLiveCall;
+ el('backFromLiveCall').onclick=()=>{closeLiveCall();liveEntry.focus()};
+ el('liveCallTest').onclick=()=>{el('liveCallAudio').pause();el('agentMix').click()};
  el('browse').textContent='My calls';
  el('dismiss').setAttribute('aria-label','Close my calls');
  el('uploadedAudio').onplay=()=>{if(player)halt()};
@@ -147,7 +208,7 @@ function setupWorkspace(){
  simulation.append(createNode('summary','Script and simulated decisions'));
  panels.before(simulation);simulation.append(panels);
  const title=document.querySelector('#room .title');
- title.after(el('workspaceStart'),el('uploadedCall'));
+ title.after(el('workspaceStart'),el('uploadedCall'),el('liveCallPage'));
  const menu=el('workspaceMenu');right.append(menu);
  menu.querySelector('.menuBody').append(el('create'),el('tourToggle'),el('wav'),el('json'));
  el('wav').textContent='Download WAV';el('json').textContent='Download case JSON';
@@ -158,8 +219,74 @@ function setupWorkspace(){
  menu.querySelector('.menuBody').addEventListener('click',closeMenu);
  el('workspaceLive').onclick=liveSetup;
  el('compareRuns').onclick=openPairs;
- el('emptyImport').onclick=el('importFromMenu').onclick=()=>el('importAudio').showModal();
- el('previewFromImport').onclick=()=>workspaceTourEvent('preview');
+ const recordingInput=el('sourceAudio'),micButton=el('micRecord'),micPreview=el('micPreview');
+ let microphone=null,captured=null,micUrl='';
+ function clearMic(){
+  const previous=microphone;
+  microphone=null;
+  if(previous){
+   clearTimeout(previous.timer);
+   previous.stream?.getTracks().forEach(track=>track.stop());
+  }
+  if(micUrl)URL.revokeObjectURL(micUrl);
+  micUrl='';captured=null;
+  micPreview.pause();micPreview.removeAttribute('src');micPreview.hidden=true;
+  micButton.textContent='Start recording';micButton.disabled=false;
+  el('micStatus').textContent=''
+ }
+ function openRecordingForm(withMic=false){
+  clearMic();
+  el('micOptions').hidden=!withMic;
+  el('sourceAudioLabel').hidden=withMic;
+  recordingInput.required=!withMic;
+  el('audioStatus').textContent='';
+  el('importAudio').showModal()
+ }
+ el('emptyImport').onclick=el('importFromMenu').onclick=el('liveAddRecording').onclick=()=>openRecordingForm();
+ el('captureCall').onclick=()=>openRecordingForm(true);
+ el('importAudio').addEventListener('close',clearMic);
+ micButton.onclick=async()=>{
+  if(microphone?.recorder?.state==='recording'){microphone.recorder.stop();return}
+  clearMic();
+  const session={};
+  microphone=session;
+  micButton.disabled=true;
+  el('micStatus').textContent='Waiting for microphone permission…';
+  try{
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error();
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(microphone!==session){stream.getTracks().forEach(track=>track.stop());return}
+   session.stream=stream;
+   const recorder=new MediaRecorder(stream),chunks=[];
+   session.recorder=recorder;
+   recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data)};
+   recorder.onstop=()=>{
+    clearTimeout(session.timer);
+    stream.getTracks().forEach(track=>track.stop());
+    if(microphone!==session)return;
+    microphone=null;
+    captured=new Blob(chunks,{type:recorder.mimeType});
+    if(captured.size){micUrl=URL.createObjectURL(captured);micPreview.src=micUrl;micPreview.hidden=false}
+    micButton.textContent='Record again';
+    el('micStatus').textContent=captured.size?'Recording ready. Play it to check the audio.':'No audio was captured. Try again.'
+   };
+   recorder.onerror=()=>{
+    if(microphone!==session)return;
+    clearMic();
+    el('micStatus').textContent='The microphone stopped unexpectedly. Try recording again.'
+   };
+   recorder.start();
+   micButton.textContent='Stop recording';
+   micButton.disabled=false;
+   el('micStatus').textContent='Recording now. It stops after 19 seconds.';
+   session.timer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},19000)
+  }catch{
+   if(microphone!==session)return;
+   clearMic();
+   el('micStatus').textContent='Could not start the microphone. Check permission or use Add a recording.'
+  }
+ };
+ el('liveCallFromImport').onclick=()=>workspaceTourEvent('live-call');
  el('cancelImport').onclick=()=>{
   if(el('addFile').disabled)return;
   workspaceTourEvent('stop');
@@ -169,9 +296,11 @@ function setupWorkspace(){
   event.preventDefault();
   const name=el('uploadName').value.trim(),reason=el('uploadReason').value.trim(),target=el('uploadTarget').value;
   if(!name||!reason){el('audioStatus').textContent='Enter a name and explain the expected action.';return}
-  el('addFile').disabled=el('previewFromImport').disabled=true;el('audioStatus').textContent='Preparing recording…';
+  const file=el('micOptions').hidden?recordingInput.files[0]:captured;
+  if(!file?.size){el('audioStatus').textContent='Record or add audio first.';return}
+  el('addFile').disabled=el('liveCallFromImport').disabled=micButton.disabled=true;el('audioStatus').textContent='Preparing recording…';
   try{
-   const {sha,audio,length}=await prepareRecording(el('sourceAudio').files[0]);
+   const {sha,audio,length}=await prepareRecording(file);
    if(data.scenes.some(s=>s.id===sha))throw Error('This exact recording is already in My calls.');
    const meta={case_id:'import-'+sha.slice(0,10),source:'Your recording',expected_action:target,script:[],
      audio_sha256:sha,rate_hz:16000,length,offset_ms:null,b_start_sample:0};
@@ -180,9 +309,11 @@ function setupWorkspace(){
    agentMixes.set(sha,{s:data.scenes.at(-1),v});
    el('recordingForm').reset();
    el('importAudio').close();chooseScene(data.scenes.length-1);
-   el('agentMix').focus();workspaceTourEvent('recording-added')
+   if(onLiveCall()){updateLiveCall();el('liveCallTest').focus()}
+   else el('agentMix').focus();
+   workspaceTourEvent('recording-added')
   }catch(e){el('audioStatus').textContent=e.message}
-  finally{el('addFile').disabled=el('previewFromImport').disabled=false;if(!el('importAudio').open)el('audioStatus').textContent=''}
+  finally{el('addFile').disabled=el('liveCallFromImport').disabled=micButton.disabled=false;if(!el('importAudio').open)el('audioStatus').textContent=''}
  };
  el('importAudio').addEventListener('cancel',e=>{
   if(el('addFile').disabled)e.preventDefault();

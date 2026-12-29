@@ -458,9 +458,10 @@ function sameCase(s,x){
    ['open','context','interrupt','target'].every(k=>x.draft[k]===s.draft[k]))
 }
 function chooseScene(index){
- if(hosted)el('uploadedAudio').pause();
+ if(hosted){el('uploadedAudio').pause();el('liveCallAudio').pause()}
  leaveAnalysis();
  scene=index;resetThird();stop=seek=0;custom=null;toggleRail(false);show();
+ if(hosted&&onLiveCall())updateLiveCall();
  window.scrollTo(0,0)
 }
 let lastScene,librarySize;
@@ -753,6 +754,7 @@ async function studio(){
  if(hosted&&(location.hash==='#tour'||!location.hash&&!current())){
    startSpotlightTour(location.hash!=='#tour')
  }
+ if(location.hash==='#live-call'&&hosted)openLiveCall();
  if(location.hash==='#live'&&hosted)liveSetup();
  if(location.hash==='#create')el('create').click();
  if(location.hash==='#versions'&&current())await openPairs();

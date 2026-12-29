@@ -248,14 +248,14 @@ function showRoutes(){
 }
 async function connectScreen(wanted=null,previous=null){
  if(connection.busy||el('connect').open||connection.opening)return;
- connection.fromRoom=el('analysis').hidden;connection.requested=wanted;connection.previous=previous;
+ connection.fromRoom=el('analysis').hidden;connection.onLiveCall=hosted&&onLiveCall();connection.requested=wanted;connection.previous=previous;
  connection.preferred=wanted||(connection.fromRoom?variant()?.meta.audio_sha256:selectedMix);
  toggleRail(false);closePairs();
  if(connection.fromRoom){
   connection.opening=true;
-  try{await openAnalysis()}finally{connection.opening=false}
+  try{if(!await openAnalysis(!connection.onLiveCall))return}finally{connection.opening=false}
  }
- if(el('analysis').hidden)return;
+ if(el('analysis').hidden&&!connection.onLiveCall)return;
  preview.pause();el('agentPanel').hidden=true;
  el('connect').hidden=false;el('connect').showModal();showRoutes();
  if(previous){
@@ -395,7 +395,7 @@ el('viewScore').onclick=()=>{
  selectedMix=chosen().sha;
  el('policy').value='run'+agentRuns.indexOf(connection.run);
  el('setting').value=el('reviewFilter').value='';
- closeConnection();renderAnalysis();el('summary').scrollIntoView({block:'start'});
+ closeConnection();showAnalysis();el('summary').scrollIntoView({block:'start'});
  if(hosted)workspaceTourEvent('results-opened')
 };
 for(const btn of el('routes').querySelectorAll('button'))btn.onclick=()=>{

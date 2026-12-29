@@ -25,8 +25,8 @@ def check_workspace(browser, base, width, guided=False):
         route.abort()
 
     page.route("**/api/live", block_live)
-    def continue_tour(step, selector="#tourNext"):
-        page.wait_for_selector(f'#tourProgress:text-is("Step {step} of 9")')
+    def continue_tour(label, selector="#tourNext"):
+        page.wait_for_selector(f'#tourProgress:text-is("{label}")')
         page.click(selector)
 
     page.goto(base + ("/" if guided else "/#studio"), timeout=45000)
@@ -36,8 +36,8 @@ def check_workspace(browser, base, width, guided=False):
     assert not page.is_visible("#connectEntry")
 
     if guided:
-        continue_tour(1, "#tourSpot")
-        continue_tour(2)
+        continue_tour("1 · Recording", "#tourSpot")
+        continue_tour("2 · Expected action")
     else:
         page.click("#emptyImport")
     page.set_input_files("#sourceAudio", {
@@ -47,20 +47,21 @@ def check_workspace(browser, base, width, guided=False):
     page.select_option("#uploadTarget", "ASK")
     page.fill("#uploadReason", "The caller did not approve the pickup change.")
     page.click("#addFile")
-    page.wait_for_selector("#uploadedAudio")
+    page.wait_for_selector("#liveCallAudio" if guided else "#uploadedAudio")
     assert page.locator("#scenes button").count() == 1
     assert not page.is_visible("#rail")
     assert not page.is_visible("#testMix")
-    prepared_wav = page.get_attribute("#uploadedAudio", "src")
+    prepared_wav = page.get_attribute("#liveCallAudio" if guided else "#uploadedAudio", "src")
 
     if guided:
-        continue_tour(3)
+        continue_tour("3 · Live Call")
     else:
         page.click("#agentMix")
     assert not page.is_visible('[data-route="jaya3"]')
     assert not page.is_visible('[data-route="demo"]')
     if guided:
-        continue_tour(4, "#tourSpot")
+        assert page.is_visible("#liveCallPage")
+        continue_tour("Run the first test", "#tourSpot")
     else:
         page.click('[data-route="manual"]')
     sha = page.input_value("#testAudio")
@@ -71,21 +72,21 @@ def check_workspace(browser, base, width, guided=False):
     page.click("#runAgent")
     page.wait_for_selector("#receipt")
     if guided:
-        continue_tour(5)
+        continue_tour("Review the result")
     else:
         page.click("#viewScore")
     assert "Needs review" in page.inner_text("#decision")
     assert "ask the caller" in page.inner_text("#fixRule").lower()
 
     if guided:
-        continue_tour(6)
-        continue_tour(7)
+        continue_tour("Fix the agent")
+        continue_tour("Retest the fix")
     else:
         page.click("#retestCase")
     assert page.input_value("#testAudio") == sha
     assert page.locator("#testAudio option").count() == 1
     if guided:
-        continue_tour(8)
+        continue_tour("Retest the fix")
     else:
         page.click("#connectNext")
     assert page.get_attribute("#manualWav", "href") == prepared_wav
@@ -98,7 +99,7 @@ def check_workspace(browser, base, width, guided=False):
     assert "Pickup agent v1" in comparison and "Pickup agent v2" in comparison
     assert "Ask the caller to confirm" in comparison
     if guided:
-        continue_tour(9)
+        continue_tour("Compare the results")
         assert not page.is_visible("#tour")
     page.click("#viewScore")
     assert "Passed" in page.inner_text("#decision")
@@ -107,7 +108,7 @@ def check_workspace(browser, base, width, guided=False):
     print(f"Passed upload, manual test, and same-recording retest at {width}px")
 
 
-def check_preview(browser, base, skip_from_form):
+def check_live_entry(browser, base, from_form):
     page = browser.new_page(viewport={"width": 320, "height": 568})
     page.set_default_timeout(12000)
     posts, errors = [], []
@@ -115,28 +116,25 @@ def check_preview(browser, base, skip_from_form):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(base + "/#tour", timeout=45000)
     page.click("#tourNext")
-    if skip_from_form:
+    if from_form:
         page.click("#tourNext")
-        page.click("#previewFromImport")
+        page.click("#liveCallFromImport")
     else:
-        page.click("#tourWithoutFile")
+        page.click("#tourLiveCall")
+    page.wait_for_selector('#tourProgress:text-is("3 · Live Call")')
+    assert page.is_visible("#liveCallPage")
+    assert page.url.endswith("#live-call")
+    assert not page.is_visible("#importAudio")
+    assert page.evaluate("data.scenes.length === 0 && agentRuns.length === 0")
 
-    for step in range(3, 10):
-        page.wait_for_selector(f'#tourProgress:text-is("Preview · Step {step} of 9")')
-        assert page.is_visible("#tourPreviewControl")
-        assert not page.is_visible("#importAudio")
-        assert not page.is_visible("#connect")
-        assert page.evaluate("data.scenes.length === 0 && agentRuns.length === 0")
-        if step == 4:
-            page.click("#tourBack")
-            assert "Step 3 of 9" in page.inner_text("#tourProgress")
-            page.click("#tourNext")
-        page.click("#tourNext")
-    assert not page.is_visible("#tour")
-    assert page.is_visible("#workspaceStart")
+    page.click("#tourNext")
+    page.wait_for_selector('#tourTitle:text-is("Record a short call")')
+    page.click("#tourNext")
+    assert page.is_visible("#micRecord")
+    assert page.inner_text("#micRecord") == "Start recording"
     assert not posts and not errors, (posts, errors)
     page.close()
-    print("Passed the entire tour without a recording", "(from form)" if skip_from_form else "")
+    print("Reached Live Call and microphone setup without an upload")
 
 
 if __name__ == "__main__":
@@ -145,6 +143,6 @@ if __name__ == "__main__":
         for width in (375, 1280):
             check_workspace(browser, sys.argv[1].rstrip("/"), width)
         check_workspace(browser, sys.argv[1].rstrip("/"), 320, guided=True)
-        check_preview(browser, sys.argv[1].rstrip("/"), skip_from_form=False)
-        check_preview(browser, sys.argv[1].rstrip("/"), skip_from_form=True)
+        check_live_entry(browser, sys.argv[1].rstrip("/"), from_form=False)
+        check_live_entry(browser, sys.argv[1].rstrip("/"), from_form=True)
         browser.close()
