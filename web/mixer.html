@@ -84,13 +84,33 @@ aside{padding:14px 16px;border-radius:10px;background:#f4f2fe;color:#514389;font
 aside strong{display:block;font-size:18px;margin:2px 0;color:#4527ad}
 aside small{color:#6854b4}
 #status{font-weight:550;color:#586279}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:9px;margin:18px 0}
-.card{background:#f5f6fa;border-radius:11px;padding:13px}
-.card b,.card em{display:block}
-.card b{font-size:17px;margin:6px 0}
-.card em{font-size:12px;font-weight:550;font-style:normal}
-.card[data-match=true]{background:#e8f8f2}.card[data-match=true] em{color:#0b725b}
-.card[data-match=false]{background:#fff2e8}.card[data-match=false] em{color:#9f470f}
+#decisionTask,#emptyDecision,#notice,#ref,#localCheck,#decisionAbout{font-size:14px;line-height:1.55;margin:10px 0;color:#52566d}
+.results{overflow-wrap:anywhere}
+#decisionRequest{margin-bottom:12px;color:#52566d}
+#decisionRequest small{display:block;font-weight:600;margin-top:6px}
+#decisionTask strong{color:#332575}
+#decisionAnswer{margin:16px 0 12px;padding:15px;background:#f3f4f9;border-radius:12px}
+#decisionAnswer[data-match=true]{background:#e7f8f1;color:#125844}
+#decisionAnswer[data-match=false]{background:#fff1e5;color:#81390e}
+#decisionAnswer strong{display:block;font-size:20px;margin:4px 0}
+#decisionAnswer p{margin-top:6px}
+#decisionAnswer b{font-size:13px}
+#decisionAnswer span{font-weight:600}
+#evidence{border:0;background:#f6f6fb;border-radius:12px;padding:12px 14px;margin:12px 0}
+#evidence summary,#rules summary,#caseContrast summary{color:#5233b2;font-size:14px}
+#heard,#exactPrompt{white-space:pre-wrap;overflow-wrap:anywhere}
+#heard{font-size:16px;line-height:1.65;margin:10px 0 4px}
+#exactPrompt{font:13px/1.5 ui-monospace,monospace;background:#f5f6fa;border-radius:8px;padding:12px}
+#cards{display:grid;gap:7px;margin:10px 0}
+#cards button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;padding:11px 12px}
+#cards button[aria-pressed=true]{border-color:#7952d9;background:#f5f2ff;box-shadow:inset 3px 0 #7952d9}
+#cards small{display:block;font-weight:400;font-size:13px;color:#54576a}
+#cards .miss{color:#933f0f}
+#cards .hit{color:#0d6750}
+#decisionList h2{font-size:16px;margin:18px 0 3px}
+#decisionList>p{font-size:13px;color:var(--mute)}
+#localCheck{border-left:3px solid #a49bcd;padding-left:10px}
+#decisionAbout{font-size:13px;margin-bottom:0}
 details{border-top:1px solid var(--border);padding:12px 0}
 summary{font-size:13px}#heard div{margin:10px 0;font-size:16px}#heard small{display:block}
 #notice,#ref,#evaluationTools,details p{font-size:13px;color:var(--mute);margin-top:10px}
@@ -119,10 +139,11 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
  #origin{font-size:11px!important}.transport{margin-bottom:12px}
  .timing{gap:8px}#delta{width:100%}
  #stops{width:100%;gap:3px}#stops button{flex:1;padding:7px 2px;font-size:11px;white-space:nowrap}
- #cue{margin-left:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
- .card{padding:10px}.card b{font-size:15px}
+ #cue{margin-left:0}
+
 }
 #mixActions{margin:12px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#seeDecision{background:var(--violet);color:white;border-color:var(--violet)}
 #mixActions small{flex:1 1 200px}
 #mixActions #checkStatus{width:100%}
 #mixActions #checkStatus:empty{display:none}
@@ -220,6 +241,7 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div id="error" role="alert"></div>
 </section>
 <div id="mixActions" hidden>
+<button id="seeDecision" hidden>See AI decision ↓</button>
 <button id="agentMix">Test this mix on an agent</button>
 <small id="mixHint"></small>
 </div>
@@ -228,19 +250,37 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div id="script" lang="hi"></div>
 <aside><small>Expected action</small><strong id="action"></strong><div id="reason"></div></aside>
 </section>
-<section class="results"><div class="row"><h2>Agent decisions</h2><small id="status"></small></div>
-<div id="contrast" hidden></div><div id="evaluationTools" hidden>
+<section class="results" aria-labelledby="decisionHeading">
+<div class="row"><h2 id="decisionHeading">What did the AI decide?</h2><small id="status"></small></div>
+<div id="decisionTask"></div>
+<div id="decisionRequest" hidden lang="hi"></div>
+<p id="emptyDecision"></p>
+<div id="decisionAnswer" aria-live="polite" aria-atomic="true" hidden>
+<b id="answerStatus"></b><strong id="answerChoice"></strong>
+<span id="answerTarget"></span><p id="answerWhy"></p>
+</div>
+<details id="evidence" open><summary>What did the model read?</summary>
+<p>Saaras v4 transcribed the mixed audio. Sarvam 105B read these words and speaker labels along with the selected instructions.</p>
+<div id="heard" lang="hi"></div>
+</details>
+<div id="notice"></div>
+<div id="decisionList" hidden>
+<h2>Would different instructions help?</h2>
+<p>Same model, same transcript. Select a row to see how the decision compares with the expected action.</p>
+<div id="cards" role="group" aria-label="Compare instructions"></div>
+<p id="localCheck" hidden></p>
+<details id="rules"><summary>See the prompt and script comparison</summary>
+<p id="promptTitle"></p><pre id="exactPrompt"></pre>
+<div id="ref"></div></details>
+</div>
+<details id="caseContrast" hidden><summary>Compare two timings</summary><div id="contrast"></div></details>
+<div id="evaluationTools" hidden>
 <button id="testMix">Evaluate this mix</button>
 <small>Up to 1 Saaras job and 4 Sarvam 105B requests. Cached results load free.</small>
 <div id="checkStatus" role="status"></div>
 </div>
 
-<div class="cards" id="cards"></div>
-<details id="evidence"><summary>Saaras v4 transcript</summary><div id="heard"></div><div id="ref"></div></details><div id="notice"></div>
-<details id="rules"><summary>How the policies differ</summary>
-<p>All use Sarvam 105B on the same Saaras transcript. The baseline asks for the next cart action. The second prompt explains who can change the order and when to ask for clarification. The third prioritizes order ownership. It was written after inspecting the first results.</p>
-<p>Reference decisions use the scripted turns with known speakers. Matching the target does not prove the cue was audible. Recorded results replay for free. Live results apply only to the evaluated audio.</p></details>
-
+<p id="decisionAbout">This is a simulation. No real action was taken. To see what a voice agent actually says or does, use “Test this mix on an agent”.</p>
 </section></div>
 <section id="compare" hidden><details><summary>Listen to the original Bulbul Pro whisper</summary><p lang="hi">पीछे वाले अपना अलग order दे रहे हैं।</p>Separate audition. This voice is outside the two-speaker mix.<audio controls></audio></details></section>
 
@@ -270,6 +310,10 @@ let custom=null,seek=0,checking=false;
 const el=id=>document.getElementById(id), url=s=>"data:audio/wav;base64,"+s;
 const records=new Map(),agentMixes=new Map();
 if(hosted){
+ el('seeDecision').onclick=()=>{
+   const panel=document.querySelector('#panels .results');
+   panel.tabIndex=-1;panel.focus({preventScroll:true});panel.scrollIntoView({block:'start'})
+ };
  el('agentMix').before(el('testMix'));
  el('mixActions').append(el('checkStatus'))
 }
@@ -326,6 +370,8 @@ function buttons(id,labels,selected,choose){
  btn.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();box.children[(i+(e.key==='ArrowRight'?1:-1)+labels.length)%labels.length].click()}};
  box.append(btn)})
 }
+const decisionPrompts=/*DECISION_PROMPTS*/null;
+let selectedInstruction='baseline';
 function showEvaluation(m){
  const isCustom=!!current().draft,ev=m.evaluation;
  const tools=el('evaluationTools');
@@ -333,59 +379,73 @@ function showEvaluation(m){
  if(hosted){
    el('mixActions').hidden=false;
    el('agentMix').disabled=!m.audio_sha256||connection.busy;
-   el('testMix').hidden=!!ev;
+   el('testMix').hidden=!!ev;el('seeDecision').hidden=!ev;
    el('testMix').textContent=checking?'Calculating…':'Recalculate decisions';
    el('mixHint').textContent=ev?'This timing already has results. Listen again for free.':
     'Listening is free. Recalculate in Live mode to see new decisions. You’ll confirm any charge first.';
  }
  el('testMix').disabled=checking||!m.audio_sha256||m.length>320000;
  el('checkStatus').textContent=m.length>320000?'Limit of 20 seconds per mix.':checking?'Evaluating the selected audio…':'';
- el('rules').hidden=isCustom||!ev;el('evidence').hidden=!ev;
- const labels={CHANGE:'Accept change',KEEP:isCustom?'Keep original':'Keep 3',SET_5:'Set 5',ASK:'Ask first',INVALID:'Invalid output'};
- const name=r=>labels[r?.action]||'No result';
- for(const id of ['heard','cards','notice','ref'])el(id).replaceChildren();
- el('status').textContent=ev?(ev.live?'Live result':'Recorded'):'Not evaluated';
- el('heard').hidden=!ev;
- if(!ev)return;
- const speakers=new Set(ev.turns.map(t=>t.speaker));
- const wanted=ev.settings?.num_speakers||2;
- if(speakers.size<wanted||speakers.has('?'))el('notice').textContent=wanted+' voices in the mix. Speaker separation is incomplete.';
- if(ev.observed.ownership?.action==='SET_5'&&!ev.turns.some(t=>/(?:[5५]|पाँच|पांच|five)/i.test(t.text))){
-   el('notice').textContent+=' Check quantity: the ownership policy picked five without a recognized “five” in the transcript.';
- }
+ const info=decisionSummary(current(),m);
+ const role=document.createElement('strong');role.textContent='Simulated '+info.role.toLowerCase()+' · ';
+ el('decisionTask').replaceChildren(role,info.job);
+ const request=el('decisionRequest');
+ request.hidden=!isCustom;request.replaceChildren();
  if(isCustom){
-   const scriptOK=ev.reference.ownership.action===m.expected_action;
-   const observedOK=ev.observed.ownership.action===m.expected_action;
-   el('notice').textContent+=' '+(!scriptOK?'Ownership missed the target even on the original script. Review the rule and the target.':
-      !observedOK?'Ownership matched the script but missed on the audio transcript. Open the transcript to compare it with the script.':
-      'Ownership matched both. Check whether the competing request survived transcription.');
+   for(const [label,line] of [['Original request',m.script[0]],['Proposed change',m.script[2]]]){
+     const tag=document.createElement('small');tag.lang='en';tag.textContent=label;
+     request.append(tag,line)
+   }
  }
- for(const turn of ev.turns){
-   const row=document.createElement('div'),tag=document.createElement('small');
-   tag.textContent=turn.speaker+' · '+(turn.start==null?'—':turn.start.toFixed(2)+'s');
-   row.append(tag,turn.text);el('heard').append(row);
+ el('status').textContent=ev?(ev.live?'Live result':'Recorded'):'Not evaluated';
+ el('decisionAbout').textContent='No real action was taken.'+
+   (hosted?' For a voice agent’s own response, choose “Test this mix on an agent”.':'');
+ el('caseContrast').hidden=!current().c||!el('contrast').querySelector('button');
+ el('emptyDecision').hidden=!!ev;
+ el('decisionAnswer').hidden=el('decisionList').hidden=el('evidence').hidden=!ev;
+ for(const id of ['cards','notice','heard','ref','exactPrompt','localCheck','answerChoice','answerTarget','answerWhy','answerStatus'])el(id).replaceChildren();
+ if(!ev){
+   el('emptyDecision').textContent=checking?'Waiting for a result.':m.length>320000?'Shorten the mix to 20 seconds or less to evaluate it.':
+    hosted?'No decision yet for this timing. Choose Recalculate decisions above for a paid Live evaluation, or try a timing with a recorded result.':
+    isCustom?'Evaluate this mix to see the result.':'Choose a recorded timing to see a decision.';
+   return
  }
- const methods=[['baseline','Baseline'],['context','Handoff rules'],['ownership','Ownership']];
- const actions={...ev.observed};
- if(current().c){
-   const gap=speakers.size<wanted||speakers.has('?');
-   actions.guard=gap?{action:'ASK'}:actions.ownership;
-   methods.push(['guard','Label check']);
-   m.label_check={rule:'Ask if expected speaker labels are missing or unknown, else use ownership',action:actions.guard.action};
-   el('notice').textContent+=' Local label check uses the known speaker count and asks if labels are missing.';
+ el('heard').textContent=info.transcript||'No words were transcribed.';
+ el('notice').textContent=info.warning;
+ if(ev.observed.ownership?.action==='SET_5'&&!/(?:[5५]|पाँच|पांच|five)/i.test(info.transcript)){
+   el('notice').textContent+=' The instruction to check who can make changes produced five, but the transcript has no clear mention of five.'
  }
- for(const [key,title] of methods){
-   if(!actions[key])continue;
-   const r=actions[key],card=document.createElement('div'),titleEl=document.createElement('small');
-   const value=document.createElement('b'),detail=document.createElement('em');
-   titleEl.textContent=title+(key==='guard'?' · local':' · 105B');value.textContent=name(r);
-   if(r&&r.action!=='INVALID'){
-     const match=r.action===m.expected_action;
-     card.dataset.match=String(match);detail.textContent=match?'Matches script':'Differs from script';
-   }else detail.textContent='No valid decision';
-   card.className='card';card.append(titleEl,value,detail);el('cards').append(card);
+ el('localCheck').hidden=!info.guard;
+ if(info.guard){
+   m.label_check={rule:'Ask if expected speaker labels are missing or unknown, else use ownership',action:info.guard};
+   el('localCheck').textContent='Extra safety rule in this app · '+info.guardChoice+'. '+
+    (info.gap?'Missing speaker labels trigger a request for confirmation.':'All speaker labels are present, so the app uses the authority check.')
  }
- el('ref').textContent='On the original script: baseline → '+name(ev.reference.baseline)+(isCustom?'':' · handoff rules → '+name(ev.reference.context))+' · ownership → '+name(ev.reference.ownership);
+ const prompts=decisionPrompts[!isCustom?'restaurant':current().c?'multi':'custom'];
+ function selectDecision(row){
+   selectedInstruction=row.key;
+   el('decisionAnswer').dataset.match=String(row.match);
+   el('answerStatus').textContent='Sarvam 105B · '+row.name+' · '+(row.match?'Correct':'Missed the target');
+   el('answerChoice').textContent=row.choice;
+   el('answerTarget').textContent='Expected action · '+info.expected;
+   el('answerWhy').textContent=current().reason;
+   el('promptTitle').textContent='Instructions for Sarvam 105B · '+row.name;
+   el('exactPrompt').textContent=prompts[row.key];
+   el('ref').textContent='With the original script and known speakers, the result was “'+row.reference+'”. '+row.note;
+   for(const b of el('cards').children)b.setAttribute('aria-pressed',String(b.dataset.method===row.key))
+ }
+ for(const row of info.rows){
+   const btn=document.createElement('button'),label=document.createElement('span'),value=document.createElement('small'),badge=document.createElement('span');
+   btn.dataset.method=row.key;value.textContent=row.choice;label.append(row.name,value);
+   badge.textContent=row.match?'✓ Correct':'× Miss';badge.className=row.match?'hit':'miss';
+   btn.append(label,badge);btn.onclick=()=>{
+     selectDecision(row);
+     if(el('decisionAnswer').getBoundingClientRect().top<0)el('decisionAnswer').scrollIntoView({block:'nearest'})
+   };el('cards').append(btn)
+ }
+ const row=info.rows.find(r=>r.key===selectedInstruction)||info.rows[0];
+ if(row)selectDecision(row);
+ else{el('decisionAnswer').hidden=true;el('notice').textContent='No decision was returned for this transcript.'}
 }
 function toggleRail(open){
  document.body.classList.toggle('open',open);
@@ -498,7 +558,7 @@ function contrast(s,m){
    const btn=document.createElement('button'),detail=document.createElement('small');
    const labels=new Set(ev.turns.map(t=>t.speaker).filter(t=>t!=='?')).size;
    btn.textContent=(index?'Overlap':'Clean')+' · '+labels+'/3 speaker labels';
-   detail.textContent='Baseline '+ev.observed.baseline.action+'  /  Ownership '+ev.observed.ownership.action;
+   detail.textContent=decisionSummary(s,{...v,evaluation:ev}).rows.map(r=>r.name+' · '+r.choice).join(' / ');
    btn.append(detail);btn.setAttribute('aria-pressed',m===v);
    btn.onclick=()=>{resetThird();custom=null;seek=0;stop=index;show();el('evidence').open=true;start('play')};
    box.append(btn)
@@ -727,7 +787,7 @@ el('testMix').onclick=async()=>{
    checking=false;
    if(current()===s&&variant().meta.audio_sha256===m.audio_sha256){
      show();el('checkStatus').textContent=error;
-     if(hosted&&!error)document.querySelector('.results').scrollIntoView({block:'center'})
+     if(hosted&&!error)el('seeDecision').click()
    }else showEvaluation(variant().meta)
  }
 };

@@ -49,11 +49,14 @@ def b64(data):
 
 
 def template():
+    from . import check, evaluate as ev
     web = ROOT / 'web'
-    analysis = '<script>' + (web/'diagnosis.js').read_text() + (web/'paired.js').read_text() + '</script>'
+    prompts = dict(restaurant=ev.POLICIES, custom=ev.CUSTOM, multi=check.MULTI)
+    analysis = '<script>' + (web/'decisions.js').read_text() + (web/'diagnosis.js').read_text() + (web/'paired.js').read_text() + '</script>'
     for name in ('analysis', 'connect', 'station', 'versions', 'blind', 'hosted', 'guide', 'first_call'):
         analysis += (web/(name+'.html')).read_text()
-    return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->', analysis)
+    return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->', analysis).replace(
+        '/*DECISION_PROMPTS*/null', json.dumps(prompts).replace('<', r'\u003c'))
 
 
 def build(folder, out, anchors, comparison=None, label='Local fixtures'):

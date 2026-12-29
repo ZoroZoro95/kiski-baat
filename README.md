@@ -22,6 +22,10 @@ The experiment reuses one recording of the second voice across all three scenari
 
 To test your own agent, leave the key blank, enter Live and connect an authorized HTTPS sandbox that allows browser requests from `https://kiski-baat.vercel.app`. Use fictional data. Download new results before reloading. Switching to Demo clears the Sarvam key. The interface limits attempts per page to four drafts, three renders, four evaluations and four sandbox runs. Reloading resets these counters. Check your provider balance separately.
 
+### Read a decision
+
+Select **See AI decision** below the mixer. Saaras v4 transcribes the audio. Sarvam 105B reads the transcript and speaker labels with different instructions. The panel compares those choices against the scenario’s expected action. Select an instruction to inspect the prompt and see how the same rule performed on the original script. For a connected agent’s own response, use **Test this mix on an agent**.
+
 ### Test a changed timing
 
 In the [mixer](https://kiski-baat.vercel.app/#studio), try **Original**, **Interrupt** or **Interrupt earlier**. Drag the green Voice 2 track or move the Earlier / Later slider. **Hear original** plays the unchanged call without losing your edit. **Reset** restores it. Expand **Precise timing & audio details** to enter an exact start time or adjust a third voice. Below the mixer, **Recalculate decisions** uses the exact edited WAV for a fresh Saaras transcript and Sarvam 105B decisions. The three original restaurant cases reuse the recorded script comparison. Previously evaluated timings load their results for free. New evaluations stay in this tab.

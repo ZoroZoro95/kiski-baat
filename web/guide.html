@@ -50,7 +50,7 @@ if(hosted){
     buttons[(active+1)%buttons.length].click();replay()
    }],
   ['Inspect','Did the agent follow the right speaker?',
-   'Compare Expected action with Agent decisions. Open the Saaras transcript to see what was heard. For a new timing, choose Recalculate decisions in Live or select a recorded preset for free.',
+   'Read the transcript and compare the AI’s choice with the expected action. Select a different instruction to see if the same words led to another decision.',
    'See decisions',()=>{
     if(!el('evidence').hidden)el('evidence').open=true;
     const target=document.querySelector('#panels .results');
