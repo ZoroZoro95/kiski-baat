@@ -615,6 +615,7 @@ async function studio(){
  agentOptions();
  scriptControls=lib.controls;
  revisedAvailable=lib.revised;
+ el('blindStudy').hidden=!lib.retest;
  el('blindEntry').hidden=!lib.blind&&!lib.blindPro;
  el('blindSource').options[0].disabled=!lib.blindPro;
  el('blindSource').options[1].disabled=!lib.blind;
@@ -648,6 +649,9 @@ async function studio(){
    await openAnalysis();
    const i=agentRuns.findIndex(r=>r.name==='Jaya · station desk v2');
    if(i>=0){el('policy').value='run'+i;renderAnalysis()}
+ }
+ if(location.hash==='#retest'&&lib.retest){
+   el('blindStudy').value='retest';blindVersion='v4';await openBlind()
  }
  if(location.hash==='#blind'&&(lib.blind||lib.blindPro))await openBlind();
  if(location.hash==='#station'&&lib.station)await openStation();

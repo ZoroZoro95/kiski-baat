@@ -169,6 +169,9 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 data = export_pack().read_bytes()
             return self.send(data,mime='application/zip')
+        if self.path in ('/retest','/retest-pro'):
+            report = LOCAL/'retest-v4-final'/('blind-pro' if self.path=='/retest-pro' else 'blind')/'report.json'
+            return self.send(report.read_bytes()) if report.exists() else self.send({},404)
         if self.path in ('/holdout','/holdout-pro'):
             report = LOCAL/('blind-pro' if self.path=='/holdout-pro' else 'blind')/'report.json'
             return self.send(report.read_bytes()) if report.exists() else self.send({},404)
@@ -190,6 +193,8 @@ class Handler(BaseHTTPRequestHandler):
             from .guarded import STORIES as revised
             return self.send(dict(station=STORIES.exists(),revised=revised.exists(),
                                   blind=(LOCAL/'blind'/'report.json').exists(),
+                                  retest=all((LOCAL/'retest-v4-final'/d/'report.json').exists()
+                                             for d in ('blind','blind-pro')),
                                   blindPro=(LOCAL/'blind-pro'/'report.json').exists(),
                                   controls=controls(),agents=reports(),orders=[sha for sha,_ in eligible()],scenes=scenes,speakers=SPEAKERS,moods=TAGS,example=EXAMPLE,
                                   examples=list(trios())+list(cases()),records=records(),

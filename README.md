@@ -237,3 +237,18 @@ python3 -m runner.holdout score --pro
 The optional local comparison uses piper-tts 1.9.3 and scipy. Place [Priyamvada](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/priyamvada/medium) and [Rohan](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/rohan/medium) medium ONNX files and their JSON configs under `.local/blind/models`. Review their model cards before use. Run `python -m runner.holdout_voice` in that environment, then `python3 -m runner.holdout_audio --seal` and the same evaluation commands without `--pro`. Piper varies speed, level and pauses. Bulbul uses delivery tags. The two sets share scripts but differ in voices, duration and pronunciation, so a score difference cannot isolate expressiveness.
 
 Local outputs are under `.local/blind-pro` and `.local/blind`. Each has a compact summary.json and a report.json with audio. Keep recordings, model files and private traces out of Git.
+
+## Jaya v4 and the offline demo
+
+Keep the original [blind evaluation](http://127.0.0.1:8767/#blind) as the baseline. The [v4 comparison](http://127.0.0.1:8767/#retest) is a **same-audio retest** developed after seeing the original failures. It measures behavior on known inputs. A new sealed suite is needed for an independent generalization estimate.
+
+V4 keeps the frozen Jaya speech and Qwen stack. A deterministic Hindi and English policy normalizes number forms, checks quantity and unit together, and looks for ownership, exclusions, explicit limits, transfers and delegation. It can override the proposed operation. Standard spoken confirmations replace overridden replies and clarification questions. The current simulated cart supports only three and five. The policy can miss paraphrases, misread a negation or infer ownership incorrectly. It does not identify speakers biometrically.
+
+Run after completing both original voice sets.
+
+```sh
+.local/jaya-env/bin/python -m runner.retest
+python3 -m runner.demo
+```
+
+The retest uses separate files in `.local/retest-v4-final`, checks that each turn matches the original audio hash and refuses to merge a changed policy into an existing run. The demo file `.local/Kiski-Baat-Demo.html` includes the recorded voices and traces for both evaluations. Open it directly in a browser without a running server. Use the voice and evaluation selectors to change rounds. Keep the file private. There is no paid inference or synthesis in these commands.

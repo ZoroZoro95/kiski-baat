@@ -24,9 +24,9 @@
 @media(max-width:630px){#blind .grid{grid-template-columns:1fr}#blindContent{padding:12px}#blind .stats strong{font-size:16px}#blind .stats div{padding:8px}}
 </style>
 <dialog id="blind" aria-labelledby="blindTitle">
-<div class="top row"><div><small>BLIND TEST · FROZEN AGENTS</small><h2 id="blindTitle">Wedding crew at the back gate</h2></div><button id="blindExit">Close</button></div>
+<div class="top row"><div><small id="blindCaption">BLIND TEST · FROZEN AGENTS</small><h2 id="blindTitle">Wedding crew at the back gate</h2></div><button id="blindExit">Close</button></div>
 <div id="blindContent">
-<div class="row" style="margin-bottom:12px"><select id="blindSource" aria-label="Caller voice source"><option value="/holdout-pro">Bulbul v4 Pro · Ritu + Mohit</option><option value="/holdout">Piper Hindi · Priyamvada + Rohan</option></select><small>Second decision · identical inputs per agent pair</small></div>
+<div class="row" style="margin-bottom:12px"><select id="blindSource" aria-label="Caller voice source"><option value="/holdout-pro">Bulbul v4 Pro · Ritu + Mohit</option><option value="/holdout">Piper Hindi · Priyamvada + Rohan</option></select><select id="blindStudy" aria-label="Evaluation round" hidden><option value="original">Original blind test · v2 → v3</option><option value="retest">Same-audio retest · v3 → v4</option></select></div>
 <div id="blindStatus"  role="status">Loading the paired recordings…</div>
 <div id="blindReady" hidden>
 <div class="stats" id="blindStats"></div>
@@ -44,6 +44,7 @@
 </dialog>
 <script>
 let blindReport,blindCase=0,blindTiming=0,blindVersion='v3';
+const blindVersions=()=>el('blindStudy').value==='retest'?['v3','v4']:['v2','v3'];
 const blindPlayer=el('blindPlayer');
 function blindButton(title,chosen,handler){
  const b=createNode('button',title);b.setAttribute('aria-pressed',String(chosen));b.onclick=handler;return b
@@ -81,10 +82,10 @@ function drawBlind(){
  }));
  const item=rows.filter(r=>r.title===cases[blindCase].title)[blindTiming];
  const [first,last]=item[version];
- el('blindAgent').replaceChildren(...['v2','v3'].map(v=>blindButton('Jaya '+v,v===version,()=>{blindVersion=v;drawBlind()})));
+ el('blindAgent').replaceChildren(...blindVersions().map(v=>blindButton('Jaya '+v,v===version,()=>{blindVersion=v;drawBlind()})));
  el('blindTiming').replaceChildren(...['Clean +320 ms','Overlap −850 ms'].map((name,i)=>blindButton(name,i===blindTiming,()=>{blindTiming=i;drawBlind()})));
  el('blindName').textContent=item.title+' · Expected '+label(item.target);
- el('blindOutcome').textContent='v2 '+label(item.v2[1].action)+' → v3 '+label(item.v3[1].action);
+ el('blindOutcome').textContent=blindVersions().map(v=>v+' '+label(item[v][1].action)).join(' → ');
  el('blindReason').textContent=item.why;
  const track=blindTrack([blindReport.intro,first.voice,item.audio,last.voice]);
  blindPlayer.src=track.src;
@@ -114,26 +115,36 @@ async function openBlind(){
  el('blindReady').hidden=true;
  el('blindStatus').hidden=false;
  try{
-   if(!blindReport)blindReport=await (await fetch(el('blindSource').value)).json();
+   const [a,b]=blindVersions(),retest=b==='v4';
+   el('blindStudy').disabled=true;
+   el('blindCaption').textContent=retest?'RETEST · PREVIOUSLY SEEN CASES':'BLIND TEST · FROZEN AGENTS';
+   const path=el('blindSource').value.replace('holdout',retest?'retest':'holdout');
+   if(!blindReport)blindReport=await (await fetch(path)).json();
    const rows=blindReport.rows;
    el('blindStats').replaceChildren(...['All calls','Clean','Overlap'].map(name=>{
      const set=rows.filter(r=>name==='All calls'||r.timing===name),box=createNode('div','');
-     box.append(createNode('small',name+' · v2 → v3'),createNode('strong',blindHits(set,'v2')+'/'+set.length+' → '+blindHits(set,'v3')+'/'+set.length));return box
+     box.append(createNode('small',name+' · '+a+' → '+b),createNode('strong',blindHits(set,a)+'/'+set.length+' → '+blindHits(set,b)+'/'+set.length));return box
    }));
-   const fixes=rows.filter(r=>r.v2[1].action!==r.target&&r.v3[1].action===r.target).length;
-   el('blindInfo').textContent=fixes+' fixed · '+(fixes+blindHits(rows,'v2')-blindHits(rows,'v3'))+' regressed · Six new scripts, two timings each. Badges show the selected version’s score and target.';
+   const fixes=rows.filter(r=>r[a][1].action!==r.target&&r[b][1].action===r.target).length;
+   el('blindInfo').textContent=fixes+' fixed · '+(fixes+blindHits(rows,a)-blindHits(rows,b))+' regressed · Second decision across six scripts, two timings each. '+(retest?'V4 was developed after reviewing these calls.':'Targets were sealed before testing.');
    const pattern=el('blindPattern');pattern.replaceChildren();
-   for(const agent of ['v2','v3']){
+   for(const agent of [a,b]){
      const counts=['KEEP','CHANGE','ASK'].map(a=>label(a)+' '+rows.filter(r=>r[agent][1].action===a).length);
      pattern.append(createNode('div',agent+' · '+counts.join(' / ')));
      if(new Set(rows.map(r=>r[agent][1].action)).size===1)
        pattern.append(createNode('strong',agent+' made the same decision on every call, regardless of speaker context.'))
    }
+   if(retest){
+     const overrides=rows.filter(r=>r.v4[1].overridden).length;
+     const unguarded=rows.filter(r=>r.v4[1].proposed===r.target).length;
+     pattern.append(createNode('div','V4 before the order check · '+unguarded+'/'+rows.length+' correct proposals · '+overrides+' decisions overridden.'))
+   }
    drawBlind();el('blindStatus').hidden=true;el('blindReady').hidden=false
  }catch{
    blindReport=null;el('blindStatus').hidden=false;el('blindStatus').textContent='Could not load a complete paired report.'
- }finally{el('blindSource').disabled=false}
+ }finally{el('blindSource').disabled=false;el('blindStudy').disabled=false}
 }
+el('blindStudy').onchange=()=>{blindVersion=blindVersions()[1];el('blindSource').onchange()};
 el('blindSource').onchange=()=>{blindReport=null;releaseBlind();openBlind()};
 el('blind').onclose=releaseBlind;
 el('blindExit').onclick=()=>el('blind').close();
