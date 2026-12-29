@@ -40,10 +40,10 @@ if(hosted){
  const replay=()=>{halt();seek=0;start('play')};
  const steps=[
   ['Listen','Whose instruction counts?',
-   'Play the call. Did the caller give someone else permission to make a change? Use Solo A and Solo B to hear each voice separately.',
+   'Play the call. Did the caller give someone else permission to make a change? Use Caller and Voice 2 to hear each voice separately.',
    '▶ Play from start',replay],
   ['Move','Can you still hear the clue?',
-   'Drag the second waveform or adjust Voice B start. Try a timing preset to hear the same words overlap. Reset restores the original mix.',
+   'Drag the second waveform or use the Earlier / Later slider. Try a timing preset to hear the same words overlap. Reset restores the original mix.',
    'Try another timing',()=>{
     const buttons=Array.from(el('stops').children);
     const active=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
@@ -122,7 +122,7 @@ if(hosted){
  walk('#creator > .row','How to build a test call',[
   'Load a free example or describe who is speaking, what changes and whose instruction counts. Draft with 105B is a paid Live action.',
   'Review the words, voices and delivery. Choose whether the agent should keep the original request, accept the change or ask first.',
-  'Render with Bulbul Pro in Live mode. Listen, move Voice B and use Recalculate decisions. Review each charge before confirming.'
+  'Render with Bulbul Pro in Live mode. Listen, move voice 2 and use Recalculate decisions. Review each charge before confirming.'
  ]);
  walk('#versions > .row','How to compare versions',[
   'Choose the agents in Before and After. Only shared recordings count.',

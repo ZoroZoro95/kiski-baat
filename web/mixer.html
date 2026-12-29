@@ -136,6 +136,46 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 #contrast button{display:block;width:100%;text-align:left;margin-top:7px;white-space:normal}
 #contrast button[aria-pressed=true]{border-color:#795ce4;background:#f2edff}
 #contrast small{display:block;margin-top:5px}
+#mixer .transport{margin-bottom:12px}
+#mixer #play{background:#f7f5ff;font-size:14px}
+#mixer .track{grid-template-columns:96px minmax(0,1fr);gap:12px}
+#mixer .track button{font-size:13px;text-align:left;padding:10px 8px}
+#mixer .track canvas{height:53px}
+#mixer .seek{margin:6px 0;text-align:left}
+#mixer .seek label{padding-left:8px}
+#mixer .seek input,#mixer #slide{height:24px}
+#mixer #simpleTiming{border-top:1px solid #393a50;margin-top:10px;padding-top:14px}
+#simpleTiming h2{font-size:16px;letter-spacing:-.2px}
+#mixer #timingNote{color:#dedff5;font-size:13px;margin:6px 0 12px;line-height:1.5}
+#quickTimings{display:flex;gap:6px;flex-wrap:wrap}
+#mixer #quickTimings button{transition:none;flex:1;padding:10px 5px;line-height:1.3}
+#mixer #quickTimings [aria-pressed=true]{background:#b8f5e9;color:#143e38;border-color:#b8f5e9}
+#mixer #timingReadout{font-size:13px;color:#80ead6;font-variant-numeric:tabular-nums}
+#mixer #simpleSlider{display:flex;align-items:center;gap:10px;margin:9px 0}
+#simpleSlider input{min-width:0;flex:1;accent-color:#64e6cd}
+#mixer #fineTune{border-color:#393a50;padding:10px 0 0;color:#dddef3}
+#mixer #fineTune .timing{border:none}
+#mixer #fineTune summary{font-weight:500}
+#mixer #reset{color:#e5e6f1}
+#mixer #origin{display:block;margin-top:12px}
+#mixer #original{color:#aff2e5;border-color:#3b6369}
+#mixer #original[aria-pressed=true]{color:#142937;background:#aff2e5}
+#mixer .marker{color:#ffcc6c}
+#mixer #time{font:12px ui-monospace,monospace}
+@media(max-width:720px){
+ #mixer{padding:14px}
+ #mixer .track{grid-template-columns:83px minmax(0,1fr);gap:7px}
+ #mixer .track button{padding:10px 4px;font-size:12px}
+ #mixer .transport .tools{gap:6px}
+ #mixer #play,#mixer #original{font-size:12px;min-width:0;padding:10px 8px}
+ #mixer .transport{gap:6px}
+ #mixer #time{font-size:11px}
+ #mixer #quickTimings button{font-size:12px}
+ #mixer #timingNote{font-size:12px}
+ #mixer .track canvas{height:44px}
+ #mixer #simpleTiming{padding-top:10px}
+ #mixer #simpleTiming h2{font-size:15px}
+}
 </style>
 <body>
 <div id="rail">
@@ -155,16 +195,28 @@ dialog input{flex:1;min-width:min(200px,100%)}dialog select{max-width:100%}
 <div class="tools exports"><button id="analysisBtn" hidden>Failure analysis</button><a id="wav">↓ WAV</a><a id="json">↓ JSON</a></div></header>
 <div class="wrap" id="room">
 <div class="row title"><div><h1 id="heading">Call studio</h1><div id="intro"></div></div>
-<div id="comparison" hidden><small>Voice B delivery</small><div id="takes" class="tools"></div></div></div>
+<div id="comparison" hidden><small>Voice 2 delivery</small><div id="takes" class="tools"></div></div></div>
 <section id="mixer">
-<div class="row transport"><div class="tools"><button id="play">▶ Play mix</button><span id="time"></span></div><small id="origin"></small></div>
-<div class="track"><button id="soloA" title="Listen to the caller alone">Solo A</button><canvas id="a" aria-label="Caller track"></canvas></div>
-<div class="track"><button id="soloB" title="Listen to the second voice alone">Solo B</button><canvas id="b" title="Drag to move the interruption" aria-label="Second voice, drag to reposition"></canvas></div>
-<div class="track" id="thirdTrack" hidden><button id="soloC">Solo C</button><canvas id="c" title="Drag the context voice" aria-label="Third voice, drag to reposition"></canvas></div>
-<div class="track seek"><label for="scrub">Seek</label><input type="range" id="scrub" min="0" step="any" value="0"></div>
-<div class="row timing"><label for="position">Voice B start</label><input type="range" aria-label="Voice B timing" id="slide" min="0" step="any"><div class="number"><input type="number" id="position" min="0" step="0.0000625"> s</div><small id="delta"></small></div>
-<div class="row timing" id="thirdTiming" hidden><label for="thirdSlide">Voice C start</label><input id="thirdSlide" type="range" step="any" min="0"><small id="thirdTime"></small><button id="muteC">Mute C</button></div>
-<div class="row shortcuts"><div class="tools" id="stops" role="group" aria-label="Interruption timing"></div><small id="cue"></small><button id="reset">↺ Reset</button></div>
+<div class="row transport"><div class="tools"><button id="play">▶ Play call</button><button id="original" hidden aria-pressed="false">▶ Hear original</button></div><span id="time"></span></div>
+<div class="track"><button id="soloA" title="Listen to the caller alone">▶ Caller</button><canvas id="a" aria-label="Caller track"></canvas></div>
+<div class="track"><button id="soloB" title="Listen to the second voice alone">▶ Voice 2</button><canvas id="b" title="Drag this voice left or right" aria-label="Second voice, drag to reposition"></canvas></div>
+<div class="track" id="thirdTrack" hidden><button id="soloC" title="Listen to the third voice alone">▶ Voice 3</button><canvas id="c" title="Drag the third voice" aria-label="Third voice, drag to reposition"></canvas></div>
+<div class="track seek"><label for="scrub">Skip to</label><input type="range" id="scrub" min="0" step="any" value="0"></div>
+<div id="simpleTiming">
+ <div class="row"><h2>When does voice 2 join in?</h2><button id="reset">↺ Reset</button></div>
+ <p id="timingNote">Try a timing below to hear the difference, or drag the green track.</p>
+ <div id="quickTimings" role="group" aria-label="Play a timing example">
+  <button data-preset="0">Original</button><button data-preset="3">Interrupt</button><button data-preset="1">Interrupt earlier</button>
+ </div>
+ <div id="simpleSlider"><label for="slide">Earlier</label><input type="range" aria-label="Second voice start time in seconds" id="slide" min="0" step="any"><small>Later</small></div>
+ <div class="row"><span id="timingReadout"></span><small><span class="marker">◆</span> <span id="markerText"></span></small></div>
+</div>
+<details id="fineTune"><summary>Precise timing &amp; audio details</summary>
+<div class="row timing"><label for="position">Voice 2 starts at</label><div class="number"><input type="number" id="position" min="0" step="0.0000625"> s</div><small id="delta"></small></div>
+<div class="row timing" id="thirdTiming" hidden><label for="thirdSlide">Voice 3 start</label><input id="thirdSlide" type="range" step="any" min="0"><small id="thirdTime"></small><button id="muteC">Mute voice 3</button></div>
+<div class="row shortcuts"><div class="tools" id="stops" role="group" aria-label="Interruption timing"></div><small id="cue"></small></div>
+<small id="origin"></small>
+</details>
 <div id="error" role="alert"></div>
 </section>
 <div id="mixActions" hidden>
@@ -231,14 +283,20 @@ const audition=document.querySelector('audio');
 if(data.comparison){el('compare').hidden=false;audition.src=url(data.comparison);audition.onplay=()=>halt()}
 function halt(){
  cancelAnimationFrame(frame);if(player)player.pause();player=null;mode='';
- el('play').textContent='▶ Play mix';el('soloA').textContent='Solo A';el('soloB').textContent='Solo B';el('soloC').textContent='Solo C';paint()
+ el('play').textContent=variant()===current().variants[0]?'▶ Play call':'▶ Play edit';
+ el('original').textContent='▶ Hear original';el('original').setAttribute('aria-pressed','false');
+ el('soloA').textContent='▶ Caller';el('soloB').textContent='▶ Voice 2';el('soloC').textContent='▶ Voice 3';
+ el('scrub').disabled=false;paint()
 }
 function start(kind){
  const same=kind===mode;halt();audition.pause();if(same)return;
- const audio=new Audio(url(({play:variant(),soloA:current().a,soloB:second(),soloC:current().c})[kind].audio));
+ const audio=new Audio(url(({play:variant(),original:current().variants[0],soloA:current().a,soloB:second(),soloC:current().c})[kind].audio));
  mode=kind;player=audio;
- if(kind==='play'&&seek>0)audio.currentTime=seek;el(kind).textContent='■ Stop';el('error').textContent='';
- audio.onended=()=>{if(player===audio){seek=0;halt()}};
+ if(kind==='original'){
+   el('original').setAttribute('aria-pressed','true');el('scrub').disabled=true
+ }
+ if(kind==='play'&&seek>0)audio.currentTime=seek;el(kind).textContent=kind==='original'?'■ Stop original':'■ Stop';el('error').textContent='';
+ audio.onended=()=>{if(player===audio){if(kind==='play')seek=0;halt()}};
  audio.play().catch(()=>{if(player===audio){halt();el('error').textContent='Playback failed. Try downloading the WAV.'}});
  function tick(){if(audio===player){paint();frame=requestAnimationFrame(tick)}}tick()
 }
@@ -246,7 +304,8 @@ function paint(){
  const m=variant().meta,total=extent();
  const t=player?player.currentTime:seek, cursor=t*m.rate_hz+(mode==='soloB'?m.b_start_sample:mode==='soloC'?current().cStart:0);
  if(!player||mode==='play')el('scrub').value=t;
- el('time').textContent=t.toFixed(2)+' / '+((mode==='soloA'?current().a:mode==='soloB'?second():mode==='soloC'?current().c:m).length/m.rate_hz).toFixed(2)+' s';
+ const length=(mode==='original'?current().variants[0].meta:mode==='soloA'?current().a:mode==='soloB'?second():mode==='soloC'?current().c:m).length/m.rate_hz;
+ el('time').textContent=t.toFixed(1)+' / '+length.toFixed(1)+' s';
  for(const id of current().c?['a','b','c']:['a','b']){
  const canvas=el(id),ctx=canvas.getContext('2d'),w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
  canvas.width=w*d;canvas.height=h*d;ctx.scale(d,d);
@@ -258,7 +317,7 @@ function paint(){
  ctx.fillStyle=id==='a'?'#b79bff':id==='b'?'#60ebce':'#ffb3a4';
  src.peaks.forEach((p,i)=>{let v=Math.max(.6,Math.pow(p/32768,.65)*(h-6));ctx.fillRect(x+i*step,(h-v)/2,Math.max(1,step*.68),v)});
  ctx.fillStyle='#ffcc6c';ctx.fillRect(m.anchor_sample*w/total,0,2,h);
- if(player||seek){ctx.fillStyle='#fff';ctx.fillRect(cursor*w/total,0,2,h)}
+ if(mode!=='original'&&(player||seek)){ctx.fillStyle='#fff';ctx.fillRect(cursor*w/total,0,2,h)}
  }}
 function buttons(id,labels,selected,choose){
  const box=el(id);box.replaceChildren();
@@ -276,8 +335,8 @@ function showEvaluation(m){
    el('agentMix').disabled=!m.audio_sha256||connection.busy;
    el('testMix').hidden=!!ev;
    el('testMix').textContent=checking?'Calculating…':'Recalculate decisions';
-   el('mixHint').textContent=ev?'Results saved for this timing. Replay is free.':
-    'New timing · Live evaluation uses 1 Saaras job and up to '+(isCustom?4:3)+' Sarvam 105B calls. Agent testing is separate.';
+   el('mixHint').textContent=ev?'This timing already has results. Listen again for free.':
+    'Listening is free. Recalculate in Live mode to see new decisions. You’ll confirm any charge first.';
  }
  el('testMix').disabled=checking||!m.audio_sha256||m.length>320000;
  el('checkStatus').textContent=m.length>320000?'Limit of 20 seconds per mix.':checking?'Evaluating the selected audio…':'';
@@ -445,18 +504,30 @@ function contrast(s,m){
    box.append(btn)
  }
  const hint=document.createElement('small');
- hint.textContent='Drag B or C to test another timing. Presets restore C. Labels follow first appearance, not speaker identity.';
+ hint.textContent='Drag voice 2 or 3 to test another timing. Presets restore voice 3. Labels follow first appearance, not speaker identity.';
  box.append(hint)
 }
 function show(){
  const s=current(),v=variant(),m=v.meta;
  el('thirdTrack').hidden=el('thirdTiming').hidden=!s.c;
+ const original=v===s.variants[0];
+ el('original').hidden=original;
+ el('reset').hidden=original;
+ el('timingReadout').textContent='Voice 2 starts at '+(m.b_start_sample/m.rate_hz).toFixed(2)+' s';
+ el('markerText').textContent=s.draft?(s.c?'Voice 3 reference':'Context starts'):'Listen for “'+s.cue+'”';
+ const shift=(m.b_start_sample-s.variants[0].meta.b_start_sample)/m.rate_hz;
+ const change=Math.abs(shift)<.01?'Voice 2 starts at about the original time.':
+  'Voice 2 joins '+Math.abs(shift).toFixed(2)+' seconds '+(shift<0?'earlier':'later')+' than in the original.';
+ el('timingNote').textContent=original?'Pick a timing to hear the difference, or drag the green track.':change+
+   (s.c&&(s.muted||s.cStart!==s.anchor)?' Presets also reset voice 3.':'');
+ for(const btn of el('quickTimings').children)btn.setAttribute('aria-pressed',String(v===s.variants[Number(btn.dataset.preset)]));
+ el('soloC').disabled=!!s.muted;
  halt();audition.pause();
  if(s.c){
    el('thirdSlide').max=(s.a.length+32000)/16000;
    el('thirdSlide').value=s.cStart/16000;
    el('thirdTime').textContent=(s.cStart/16000).toFixed(3)+' s';
-   el('muteC').textContent=s.muted?'Unmute C':'Mute C';
+   el('muteC').textContent=s.muted?'Unmute voice 3':'Mute voice 3';
    el('muteC').setAttribute('aria-pressed',s.muted);
    el('c').style.cursor=s.muted?'default':'grab';
  }
@@ -471,11 +542,11 @@ function show(){
  el('delta').textContent=((m.b_start_sample+m.b_onset_sample-m.anchor_sample)/16000).toFixed(3)+' s from cue';el('cue').textContent='◆ '+s.cue+' / '+(m.anchor_sample/m.rate_hz).toFixed(2)+'s';
  el('action').textContent=s.action;el('reason').textContent=s.reason;el('script').replaceChildren();
  m.script.forEach((line,i)=>{const row=document.createElement('div'),tag=document.createElement('span'),words=document.createElement('span');
- row.className='line';tag.className='badge';tag.textContent=i===2?'B':i===1&&s.c?'C':'A';
+ row.className='line';tag.className='badge';tag.textContent=i===2?'2':i===1&&s.c?'3':'1';
  if(i===1&&s.c)row.classList.add('third');
  if(i===1&&!s.draft){const [before,after]=line.split(s.cue),mark=document.createElement('mark');mark.textContent=s.cue;words.append(before,mark,after)}else words.textContent=line;
  const description=document.createElement('small');
- description.lang='en';description.textContent=['Caller',s.c?(s.muted?'Context (muted)':'Context'):'Caller','Second voice'][i]+(s.draft?' · '+s.draft.moods[i]:'');
+ description.lang='en';description.textContent=['Caller',s.c?(s.muted?'Voice 3 (muted)':'Voice 3'):'Caller','Voice 2'][i]+(s.draft?' · '+s.draft.moods[i]:'');
  const bubble=document.createElement('div');bubble.append(description,words);
  row.append(tag,bubble);el('script').append(row)});
  el('wav').href=url(v.audio);
@@ -522,7 +593,7 @@ function place(sample){
  if(at===variant().meta.b_start_sample)return;
  const index=current().variants.findIndex(v=>v.meta.b_start_sample===at&&v.meta.c_start_sample===variant().meta.c_start_sample);
  stop=Math.max(index,0);custom=index<0?remix(current(),at):null;
- seek=Math.min(seek,variant().meta.length/16000);show()
+ seek=0;show()
 }
 function resetThird(){
  const s=current();if(s?.c){s.cStart=s.anchor;s.muted=false}
@@ -532,7 +603,7 @@ function moveThird(at,muted=false){
  s.cStart=Math.max(0,Math.min(s.a.length+32000,Math.round(at)));s.muted=muted;
  const index=s.variants.findIndex(v=>!muted&&s.cStart===s.anchor&&v.meta.b_start_sample===pos);
  stop=Math.max(index,0);custom=index<0?remix(s,pos):null;
- seek=Math.min(seek,variant().meta.length/16000);show()
+ seek=0;show()
 }
 el('thirdSlide').oninput=e=>moveThird(e.target.value*16000);
 el('muteC').onclick=()=>moveThird(current().cStart,!current().muted);
@@ -552,14 +623,23 @@ b.onpointerdown=e=>{
  b.setPointerCapture(e.pointerId);place(point(e)-grab)
 };
 b.onpointermove=e=>{if(b.hasPointerCapture(e.pointerId))place(point(e)-grab)};
+for(const button of el('quickTimings').children)button.onclick=()=>{
+ resetThird();custom=null;seek=0;stop=Number(button.dataset.preset);
+ show();start('play')
+};
 el('slide').oninput=e=>place(e.target.value*16000);
+el('slide').onkeydown=e=>{
+ if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+ e.preventDefault();
+ place(variant().meta.b_start_sample+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?8000:800))
+};
 el('position').onchange=e=>{place(e.target.value*16000);e.target.value=variant().meta.b_start_sample/16000};
 el('scrub').oninput=e=>{
  seek=Number(e.target.value);
  if(mode==='play')player.currentTime=seek;else halt();
  paint()
 };
-for(const k of ['play','soloA','soloB','soloC'])el(k).onclick=()=>start(k);
+for(const k of ['play','original','soloA','soloB','soloC'])el(k).onclick=()=>start(k);
 el('reset').onclick=()=>{resetThird();stop=seek=0;custom=null;show()};
 window.onresize=()=>{if(current())paint()};
 function addScene({draft:d,a,b,c,anchor,id}){

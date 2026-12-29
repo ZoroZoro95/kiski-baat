@@ -24,7 +24,7 @@ To test your own agent, leave the key blank, enter Live and connect an authorize
 
 ### Test a changed timing
 
-Drag Voice B or enter its start time. Below the mixer, **Recalculate decisions** uses the exact edited WAV for a fresh Saaras transcript and Sarvam 105B decisions. The three original restaurant cases reuse the recorded script comparison. Previously evaluated timings load their results for free. New evaluations stay in this tab.
+In the [mixer](https://kiski-baat.vercel.app/#studio), try **Original**, **Interrupt** or **Interrupt earlier**. Drag the green Voice 2 track or move the Earlier / Later slider. **Hear original** plays the unchanged call without losing your edit. **Reset** restores it. Expand **Precise timing & audio details** to enter an exact start time or adjust a third voice. Below the mixer, **Recalculate decisions** uses the exact edited WAV for a fresh Saaras transcript and Sarvam 105B decisions. The three original restaurant cases reuse the recorded script comparison. Previously evaluated timings load their results for free. New evaluations stay in this tab.
 
 **Test this mix on an agent** opens the agent screen with that recording selected, even without a prior evaluation. The original restaurant cases support the Thali desk sandbox. For other cases, choose your own HTTPS sandbox. Check the recording and click **Run one test**. Moving a voice never triggers a paid request.
 
