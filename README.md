@@ -252,3 +252,9 @@ python3 -m runner.demo
 ```
 
 The retest uses separate files in `.local/retest-v4-final`, checks that each turn matches the original audio hash and refuses to merge a changed policy into an existing run. The demo file `.local/Kiski-Baat-Demo.html` includes the recorded voices and traces for both evaluations. Open it directly in a browser without a running server. Use the voice and evaluation selectors to change rounds. Keep the file private. There is no paid inference or synthesis in these commands.
+
+## Static Vercel replay
+
+Run `python3 -m runner.public_demo` after completing both retests. It prints an isolated site directory containing the replay UI, selected synthetic test fields, a Vercel config and deduplicated WAVs. The browser fetches only the selected conversation’s audio. Visitors can access these recordings and the displayed transcript data. The local studio, paid API routes, model files and private reports stay outside the deployment.
+
+Deploy only that generated directory. On first deployment the directory name defaults to `kiski-baat`. When updating a site, link the generated directory to the existing Vercel project first. The site needs no environment variables.
