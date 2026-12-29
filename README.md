@@ -14,6 +14,8 @@ The experiment reuses one recording of the second voice across all three scenari
 
 ## Hosted platform
 
+[Try the beginner demo](https://kiski-baat.vercel.app/#start). Listen to one short call or read it in Hindi and English. Choose what the agent should do, then compare two recorded decisions on that call. This runs without a key. The site remembers when you leave the demo. Use **Try the beginner demo** in the case library to replay it, or [open the studio directly](https://kiski-baat.vercel.app/#studio).
+
 [Open Demo](https://kiski-baat.vercel.app/) to explore nine scenarios, scrub the mixer, inspect failures and compare recorded Jaya runs. The [original blind test](https://kiski-baat.vercel.app/#blind) and [same-audio retest](https://kiski-baat.vercel.app/#retest) are separate. Jaya v4 had already seen the test cases before the retest.
 
 [Open Live](https://kiski-baat.vercel.app/#live) to enter your own Sarvam key for drafting, Bulbul v4 Pro rendering, evaluation or the order sandbox. Each confirmed operation sends your key through the Vercel function to Sarvam. The sandbox makes fresh transcription and decision calls and plays a prerecorded reply for the selected action. Jaya inference runs locally only.

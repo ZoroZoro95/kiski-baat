@@ -51,7 +51,7 @@ def b64(data):
 def template():
     web = ROOT / 'web'
     analysis = '<script>' + (web/'diagnosis.js').read_text() + (web/'paired.js').read_text() + '</script>'
-    for name in ('analysis', 'connect', 'station', 'versions', 'blind', 'hosted', 'guide'):
+    for name in ('analysis', 'connect', 'station', 'versions', 'blind', 'hosted', 'guide', 'first_call'):
         analysis += (web/(name+'.html')).read_text()
     return (web/'mixer.html').read_text().replace('<!--ANALYSIS-->', analysis)
 

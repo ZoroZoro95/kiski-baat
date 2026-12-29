@@ -94,8 +94,8 @@ if(hosted){
  el('tourNext').onclick=()=>index===steps.length-1?showTour(false):selectStep(index+1);
  el('tourTry').onclick=()=>{if(current())steps[index][4]()};
  selectStep(0);
- let visible=true;
- try{visible=localStorage.getItem('kb-guide-v1')!=='closed'}catch{}
+ let visible=false;
+ try{visible=localStorage.getItem('kb-guide-v1')==='open'}catch{}
  showTour(visible,false);
  function walk(anchor,title,lines){
   const box=document.createElement('details'),head=document.createElement('summary'),list=document.createElement('ol');
