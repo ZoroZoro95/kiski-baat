@@ -12,6 +12,14 @@ A customer orders three thalis. Someone else says **“पाँच कर द�
 
 The experiment reuses one recording of the second voice across all three scenarios. Moving it across a word like **अलग** lets us test whether speech recognition and the cart decision change together.
 
+## Hosted platform
+
+[Open Demo](https://kiski-baat.vercel.app/) to explore nine scenarios, scrub the mixer, inspect failures and compare recorded Jaya runs. The [original blind test](https://kiski-baat.vercel.app/#blind) and [same-audio retest](https://kiski-baat.vercel.app/#retest) are separate. Jaya v4 had already seen the test cases before the retest.
+
+[Open Live](https://kiski-baat.vercel.app/#live) to enter your own Sarvam key for drafting, Bulbul v4 Pro rendering, evaluation or the order sandbox. Each confirmed operation sends your key through the Vercel function to Sarvam. The sandbox makes fresh transcription and decision calls and plays a prerecorded reply for the selected action. Jaya inference runs locally only.
+
+To test your own agent, leave the key blank, enter Live and connect an authorized HTTPS sandbox that allows browser requests from `https://kiski-baat.vercel.app`. Use fictional data. Download new results before reloading. Switching to Demo clears the Sarvam key. The interface limits attempts per page to four drafts, three renders, four evaluations and four sandbox runs. Reloading resets these counters. Check your provider balance separately.
+
 ## Current milestone
 
 Bulbul v4 Pro voices both callers. Drag the interruption freely or select one of five reproducible timing presets. The local evaluator uses Saaras v4 speaker transcription and compares three Sarvam 105B policies on recorded and scripted turns.
@@ -253,7 +261,11 @@ python3 -m runner.demo
 
 The retest uses separate files in `.local/retest-v4-final`, checks that each turn matches the original audio hash and refuses to merge a changed policy into an existing run. The demo file `.local/Kiski-Baat-Demo.html` includes the recorded voices and traces for both evaluations. Open it directly in a browser without a running server. Use the voice and evaluation selectors to change rounds. Keep the file private. There is no paid inference or synthesis in these commands.
 
-## Static Vercel replay
+## Deploy the hosted platform
+
+On the Mac with the completed benchmark artifacts and Lekha voice installed, run `python3 -m runner.platform_site`. Review the generated public library, audio and reports for publication, including any custom scenarios in the local studio. Deploy only the printed directory from the CLI. Link it to the existing Vercel project and run `vercel deploy --prod` there. No shared Sarvam key is required. Git pushes alone do not rebuild this deployment.
+
+## Optional static Vercel replay
 
 Run `python3 -m runner.public_demo` after completing both retests. It prints an isolated site directory containing the replay UI, selected synthetic test fields, a Vercel config and deduplicated WAVs. The browser fetches only the selected conversation’s audio. Visitors can access these recordings and the displayed transcript data. The local studio, paid API routes, model files and private reports stay outside the deployment.
 

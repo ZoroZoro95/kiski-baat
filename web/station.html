@@ -48,11 +48,11 @@ async function openStation(){
  el('station').showModal();
  if(!stationCalls){
    try{
-     const data=await (await fetch('/station')).json();
+     const data=await (await fetch(hosted?'/station.json':'/station')).json();
      el('stationCase').replaceChildren(...data.calls.map((c,i)=>new Option((i+1)+'  /  '+c.title,i)));
      baseCalls=data;stationCalls=data.calls;stationName=data.name;
      if(revisedAvailable){
-       const newer=await (await fetch('/station-v3')).json();
+       const newer=await (await fetch(hosted?'/station-v3.json':'/station-v3')).json();
        if(newer.calls&&sameCalls(data.calls,newer.calls)){
          nextCalls=newer;
          el('stationVersions').hidden=false;

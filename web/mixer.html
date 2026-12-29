@@ -203,6 +203,7 @@ Context<select id="voiceC" aria-label="Context voice"><option value="">Caller A<
 <div class="tools"><button id="render">Render with Bulbul Pro</button><small id="cost"></small></div>
 </div><div id="msg" role="status"></div></dialog>
 <script>
+const hosted=false;
 const data=/*DATA*/null || {scenes:[]};
 let custom=null,seek=0,checking=false;
 const records=new Map();
@@ -253,7 +254,7 @@ function buttons(id,labels,selected,choose){
  btn.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();box.children[(i+(e.key==='ArrowRight'?1:-1)+labels.length)%labels.length].click()}};
  box.append(btn)})
 }
-function diagnose(m){
+function showEvaluation(m){
  const isCustom=!!current().draft,ev=m.evaluation;
  const tools=el('evaluationTools');
  tools.hidden=!isCustom||!!ev;
@@ -441,7 +442,7 @@ function show(){
  libraryView();
  buttons('stops',s.variants.map(x=>x.meta.offset_ms===null?'Clean':(x.meta.offset_ms>0?'+':'')+x.meta.offset_ms+' ms'),custom?-1:stop,i=>{resetThird();stop=i});
  contrast(s,m);
- diagnose(m);el('origin').textContent=m.source;
+ showEvaluation(m);el('origin').textContent=m.source;
  el('scrub').max=m.length/16000;
  for(const name of ['slide','position']){
    el(name).max=endTime()/16000;el(name).value=m.b_start_sample/16000
@@ -462,7 +463,7 @@ function show(){
    if(variant()!==v)return;
    const record=records.get(recordKey(s.id,m.b_start_sample,m.c_start_sample));
    if(s.draft&&record?.sha===m.audio_sha256)m.evaluation=record.evaluation;
-   diagnose(m);
+   showEvaluation(m);
    el('json').href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(m,null,2))};
  if(!m.audio_sha256)crypto.subtle.digest('SHA-256',bytes(v.audio)).then(buf=>{
    m.audio_sha256=Array.from(new Uint8Array(buf),x=>x.toString(16).padStart(2,'0')).join('');exportMeta()
@@ -578,7 +579,7 @@ async function generate(path,body){
  controls.forEach(x=>x.disabled=true);
  el('msg').textContent=path==='/draft'?'Drafting dialogue…':'Preparing voices…';
  try{
-   const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   const response=await studioRequest(path,body);
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||'Studio unavailable');
    if(path==='/draft')review(result);
@@ -590,11 +591,11 @@ async function generate(path,body){
 el('testMix').onclick=async()=>{
  const v=variant(),m=v.meta,s=current();
  if(checking||!m.audio_sha256)return;
- checking=true;diagnose(m);
+ checking=true;showEvaluation(m);
  let error='';
  try{
-   const response=await fetch('/check',{method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({scene:s.id,at:m.b_start_sample,c_at:m.c_start_sample,sha:m.audio_sha256})});
+   const response=await studioRequest('/check',{scene:s.id,at:m.b_start_sample,c_at:m.c_start_sample,sha:m.audio_sha256,
+     ...(hosted?{audio:v.audio,draft:s.draft}:{})});
    const r=await response.json();
    if(!response.ok)throw new Error(r.error||'Evaluation failed');
    records.set(recordKey(r.scene,r.at,r.c_at),r)
@@ -603,13 +604,14 @@ el('testMix').onclick=async()=>{
    checking=false;
    if(current()===s&&variant().meta.audio_sha256===m.audio_sha256){
      show();el('checkStatus').textContent=error
-   }else diagnose(variant().meta)
+   }else showEvaluation(variant().meta)
  }
 };
 async function studio(){
  el('create').hidden=false;
- const lib=await (await fetch('/library')).json();
- el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
+ const lib=await (await fetch(hosted?'/library.json':'/library')).json();
+ if(hosted)replySet=lib.replies;
+ else el('allowance').textContent='At page load · '+lib.remaining.voice+' new voice lines and '+lib.remaining.checks+' new checks left under local caps. Cached clips are free.';
  el('cost').dataset.remaining=lib.remaining.voice;
  agentRuns.push(...lib.agents);
  agentOptions();
@@ -624,6 +626,7 @@ async function studio(){
  connection.orders=lib.orders;connection.remaining=lib.remaining.checks;
  for(const r of lib.records)records.set(recordKey(r.scene,r.at,r.c_at),r);
  for(const item of lib.scenes)scene=addScene(item);
+ if(hosted)scene=0;
  lib.examples.forEach((d,i)=>el('examples').add(new Option(d.title,i)));
  el('examples').onchange=e=>{if(e.target.value!=='')review(lib.examples[Number(e.target.value)])};
  el('prompt').value=lib.example;
@@ -644,6 +647,7 @@ async function studio(){
      open:m.script[0],context:m.script[1],interrupt:m.script[2],voices:lib.speakers.slice(0,2),moods:['happy','confused','shout']})
  };
  display();
+ if(location.hash==='#live'&&hosted)liveSetup();
  if(location.hash==='#versions'&&current())await openPairs();
  if(location.hash==='#diagnosis'&&current()){
    await openAnalysis();
@@ -671,7 +675,7 @@ const agentRuns=[];
 </script>
 <!--ANALYSIS-->
 <script>
-if(location.host==='127.0.0.1:8767')studio().catch(()=>{display();el('msg').textContent='Could not load the local studio.'});
+if(hosted||location.host==='127.0.0.1:8767')studio().catch(()=>{display();el('error').textContent='Could not load the full studio. Please reload.'});
 else display()
 </script>
 </html>

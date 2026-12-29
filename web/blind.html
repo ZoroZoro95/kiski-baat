@@ -144,7 +144,12 @@ async function openBlind(){
    blindReport=null;el('blindStatus').hidden=false;el('blindStatus').textContent='Could not load a complete paired report.'
  }finally{el('blindSource').disabled=false;el('blindStudy').disabled=false}
 }
-el('blindStudy').onchange=()=>{blindVersion=blindVersions()[1];el('blindSource').onchange()};
+el('blindStudy').onchange=()=>{
+ blindVersion=blindVersions()[1];
+ // Hosted reports include all three versions in the same audio download.
+ if(hosted&&blindReport)return openBlind();
+ el('blindSource').onchange()
+};
 el('blindSource').onchange=()=>{blindReport=null;releaseBlind();openBlind()};
 el('blind').onclose=releaseBlind;
 el('blindExit').onclick=()=>el('blind').close();

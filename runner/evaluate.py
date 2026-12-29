@@ -68,21 +68,21 @@ def turns(result):
     return output
 
 
-def transcript_path(sha, settings=STT):
-    return CACHE / 'speech' / (key([settings, sha]) + '.json')
+def transcript_path(sha, settings=STT, cache=None):
+    return (cache or CACHE) / 'speech' / (key([settings, sha]) + '.json')
 
 
-def transcribe(client, files, settings=STT):
-    missing = {p.name: sha for p, sha in files if not transcript_path(sha, settings).exists()}
+def transcribe(client, files, settings=STT, cache=None):
+    missing = {p.name: sha for p, sha in files if not transcript_path(sha, settings, cache).exists()}
     if not missing:
         return
-    folder = CACHE / 'jobs' / key([settings, missing])
+    folder = (cache or CACHE) / 'jobs' / key([settings, missing])
     folder.mkdir(parents=True, exist_ok=True)
     receipt = folder / 'job'
     jobs = client.speech_to_text_job
     if all((folder / (name + '.json')).exists() for name in missing):
         for name, sha in missing.items():
-            save(transcript_path(sha, settings), turns(json.loads((folder / (name + '.json')).read_text())))
+            save(transcript_path(sha, settings, cache), turns(json.loads((folder / (name + '.json')).read_text())))
         return
     if receipt.exists():
         job = jobs.get_job(receipt.read_text())
@@ -100,7 +100,7 @@ def transcribe(client, files, settings=STT):
         if not output.exists():
             output = folder / Path(row['output_file']).name
         data = json.loads(output.read_text())
-        save(transcript_path(missing[src], settings), turns(data))
+        save(transcript_path(missing[src], settings, cache), turns(data))
     if results['failed']:
         raise RuntimeError('Partial batch. Successful files cached. Inspect private job before retrying.')
 
@@ -129,9 +129,9 @@ def prompt(rows, policy, policies=POLICIES):
                           dict(role='user', content=lines)])
 
 
-def decide(client, rows, policy, policies=POLICIES):
+def decide(client, rows, policy, policies=POLICIES, cache=None):
     params = prompt(rows, policy, policies)
-    path = CACHE / 'decisions' / (key(params) + '.json')
+    path = (cache or CACHE) / 'decisions' / (key(params) + '.json')
     if not path.exists():
         if client is None:
             return None

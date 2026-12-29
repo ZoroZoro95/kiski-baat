@@ -67,8 +67,7 @@ def reserve(kind, id_):
         raise ValueError('Unresolved request. Check billing before retrying.')
 
 
-def draft(text, three=False):
-    from sarvamai import SarvamAI
+def draft_params(text, three=False):
     params = dict(model='sarvam-105b',reasoning_effort=None,temperature=0.6,
                   response_format={'type':'json_schema','json_schema':{
                       'name':'dialogue','strict':True,'schema':{
@@ -84,6 +83,12 @@ def draft(text, three=False):
         params['messages'][0]['content'] = PROMPT.replace('two-person','three-person').replace(
             'A adds context','a third speaker C adds a short contextual remark').replace(
             'the second voice','the interrupting voice B')
+    return params
+
+
+def draft(text, three=False):
+    from sarvamai import SarvamAI
+    params = draft_params(text,three)
     id_ = key(params)
     path = STORE/'draft'/(id_+'.json')
     if path.exists():
@@ -132,12 +137,17 @@ def render(d):
         samples = read(path)
         last = max((i for i,v in enumerate(samples) if abs(v)>80), default=len(samples))
         clips.append(samples[:last+960])
+    result = assemble(d,clips)
+    save(STORE/'library'/(key(d)+'.json'),result)
+    return result
+
+
+def assemble(d,clips):
     a = clips[0]+silence(140)+clips[1]
     result = dict(draft=d,a=source(a),b=source(clips[2]),anchor=len(clips[0])+2240)
     if len(d['voices'])==3:
         # The third voice gets its own stem. Anchor at the end of the caller's request.
         result.update(a=source(clips[0]),c=source(clips[1]),anchor=len(clips[0]))
-    save(STORE/'library'/(key(d)+'.json'),result)
     return result
 
 

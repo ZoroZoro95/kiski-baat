@@ -107,7 +107,7 @@ function prepareTurn(){
  el('connectionNote').textContent=external?'One WAV sent directly from this browser. Provider charges may apply. Results stay in this tab until exported.':
    jayaSelected()?'Whisper (Hindi) → Qwen 3B → mock cart → Lekha. Offline replay only.':
    recorded?'Saved result · Replay uses no credits.':
-   'One recognition and one 105B request. '+connection.remaining+' local checks remaining.';
+   'One recognition and one 105B request. '+connection.remaining+' checks remaining.';
  el('runAgent').disabled=!row||(!external&&!recorded&&(jayaSelected()||!connection.remaining));
  el('runAgent').textContent=recorded?'Replay spoken reply':jayaSelected()?'No local recording':!external&&!connection.remaining?'Local check cap reached':'Run one test';
  trace(recorded?localRun():null,recorded,recorded?'Recorded run · '+localRun().name:
@@ -131,6 +131,7 @@ async function connectScreen(){
  el('connect').scrollIntoView({block:'nearest'})
 }
 async function sendWav(row){
+ if(hosted)requireLive(false);
  const name=el('endpointName').value.trim(),token=el('bearer').value.trim();
  if(!name||!el('isSandbox').checked)throw Error('Enter a version and confirm sandbox permission.');
  let endpoint;
@@ -170,11 +171,15 @@ el('runAgent').onclick=async()=>{
    let run;
    if(own())run=await sendWav(row);
    else{
-     const response=await fetch('/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sha:row.sha})});
+     const response=await studioRequest('/agent',{sha:row.sha,...(hosted?{audio:row.v.audio}:{})});
      const data=await response.json();
      if(!response.ok)throw Error(data.error||'Agent unavailable.');
      run=data.report;
      const old=demoRun();
+     if(hosted){
+       const t=run.results[0];t.voice=replySet[t.action];
+       if(old)run.results.unshift(...old.results)
+     }
      if(old)agentRuns[agentRuns.indexOf(old)]=run;else agentRuns.push(run);
      if(!data.cached)connection.remaining=Math.max(0,connection.remaining-1);
    }
@@ -202,3 +207,4 @@ for(const a of [preview,el('sample'),el('answerAudio')])a.addEventListener('play
  for(const other of [preview,el('sample'),el('answerAudio')])if(a!==other)other.pause()
 });
 </script>
+<script>if(hosted){const p=el('ownEndpoint').querySelector('details p');p.textContent=p.textContent.replace('http://127.0.0.1:8767',location.origin)}</script>

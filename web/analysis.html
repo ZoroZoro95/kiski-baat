@@ -360,7 +360,7 @@ el('agentHelp').onclick=()=>{
  if(selectedMix){el('singleMix').value=selectedMix;selectAudio()}
 };
 el('closeHelp').onclick=()=>el('agentPanel').hidden=true;
-el('pack').hidden=location.host!=='127.0.0.1:8767';
+el('pack').hidden=!hosted&&location.host!=='127.0.0.1:8767';
 el('importFile').onchange=async e=>{
  try{
    const file=e.target.files[0];if(!file)return;

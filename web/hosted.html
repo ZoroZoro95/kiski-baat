@@ -1,0 +1,75 @@
+<style>
+#modeBar{margin:0 18px 14px;background:#eeedf6;border-radius:10px;padding:4px;display:flex;flex:none}
+#modeBar button{flex:1;background:transparent;border:0;color:#696280}
+#modeBar button[aria-pressed=true]{color:#462ca6;background:white;box-shadow:0 1px 4px #31226320}
+#modeBar #liveMode[aria-pressed=true]{color:#126451;background:#ddfaf0}
+#liveSetup{max-width:490px}
+#liveSetup input{display:block;width:100%;margin-top:7px}
+#liveSetup .tools{justify-content:flex-end}
+#liveEnable{background:var(--violet);color:white}
+#liveSetup p{font-size:14px}
+#hostStatus{font-size:12px;color:#4c427c;line-height:1.45}
+#liveSetup small{display:block}
+</style>
+<div id="modeBar" hidden><button id="demoMode" aria-pressed="true">Demo</button><button id="liveMode" aria-pressed="false">Live</button></div>
+<dialog id="liveSetup">
+<div class="row"><h2>Live mode</h2><button id="liveClose">Close</button></div>
+<p>Use your own Sarvam key for generation and evaluation. Each paid action asks for confirmation. For your own HTTPS agent, leave this blank.</p>
+<label>Sarvam API key (optional)<input id="liveKey" type="password" autocomplete="off" placeholder="Only for paid Sarvam calls"></label>
+<p>The key stays in this tab and goes to our Vercel function for confirmed calls to Sarvam. Switch to Demo to clear it. Use fictional data only.</p>
+<small id="liveLimits"></small>
+<p>New recordings and results last until reload. Download them before leaving. Jaya runs are recorded benchmarks.</p>
+<div class="tools"><button id="liveDisable">Use demo</button><button id="liveEnable">Enter live mode</button></div>
+</dialog>
+<script>
+let liveOn=false,liveToken='',replySet={};
+const limits={draft:4,render:3,check:4,agent:4};
+const prices={draft:'1 Sarvam 105B draft',render:'Up to 3 Bulbul v4 Pro requests (beta price unknown)',check:'1 Saaras v4 job and up to 4 Sarvam 105B decisions',agent:'1 Saaras v4 transcription and 1 Sarvam 105B decision'};
+function setMode(enabled){
+ liveOn=enabled;
+ liveToken=enabled?el('liveKey').value.trim():'';
+ el('liveKey').value='';
+ el('demoMode').setAttribute('aria-pressed',String(!enabled));
+ el('liveMode').setAttribute('aria-pressed',String(enabled));
+ el('liveSetup').close();
+ if(!enabled){el('bearer').value='';el('isSandbox').checked=false}
+ el('hostStatus').textContent=enabled?(liveToken?'Live · Your key · Confirm each charge':'Live · HTTPS agents only · Click Live to add a key'):'Demo · Free playback and analysis';
+ el('allowance').textContent=enabled?'Live · Confirm each paid request. New results last until reload.':'Demo · Explore scripts for free. Choose Live to generate new voices.';
+ if(!el('connect').hidden)prepareTurn();
+}
+function liveSetup(){
+ el('liveLimits').textContent='Remaining in this page session · '+Object.entries(limits).map(([k,n])=>n+' '+k).join(' · ');
+ el('liveSetup').showModal()
+}
+function requireLive(key=true){
+ if(!liveOn||(key&&!liveToken)){
+   if(!el('creator').open)liveSetup();
+   throw Error('Choose Live in the case library'+(key?' and add your Sarvam key.':'.'))
+ }
+}
+async function studioRequest(path,body){
+ if(!hosted)return fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ requireLive();
+ const op=path.slice(1);
+ if(!Object.hasOwn(limits,op)||limits[op]<=0)throw Error('Page session limit reached.');
+ if(!confirm(prices[op]+'. Your Sarvam account will be charged. Continue?'))throw Error('Cancelled. No request sent.');
+ limits[op]--;
+ const response=await fetch('/api/live',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+   headers:{'Content-Type':'application/json','X-Sarvam-Key':liveToken},body:JSON.stringify({operation:op,data:body})});
+ if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Request stopped. Check Sarvam usage before retrying.');
+ return response
+}
+if(hosted){
+ el('create').before(el('modeBar'));el('modeBar').hidden=false;
+ const status=document.createElement('div');status.id='hostStatus';document.querySelector('#rail .foot').replaceChildren(status);
+ el('liveMode').onclick=liveSetup;
+ el('demoMode').onclick=el('liveDisable').onclick=()=>setMode(false);
+ el('liveEnable').onclick=()=>setMode(true);
+ el('liveClose').onclick=()=>el('liveSetup').close();
+ el('liveSetup').onclose=()=>{el('liveKey').value=''};
+ window.addEventListener('pagehide',()=>setMode(false));
+ el('creator').querySelector('#newFields').prepend(Object.assign(document.createElement('button'),{textContent:'Live settings',onclick:liveSetup}));
+ el('builtIn').querySelector('p').textContent='Saaras v4 → Sarvam 105B → mock cart → recorded Hindi confirmation. Restaurant fixtures only.';
+ setMode(false)
+}
+</script>
